@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src https://sh.vvplan.cn; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#010402">
+<title>GL 层群宇宙 · R.O.R 终端</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #010402; overflow: hidden; }
+  iframe#gl { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  .fallback { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #98a0b3; font: 14px/1.8 'PingFang SC','Microsoft YaHei',sans-serif; background: #010402; text-align: center; padding: 24px; }
+  .fallback a { color: #a8ccf0; }
+  @media (prefers-reduced-motion: reduce) { iframe#gl { animation: none !important; } }
+</style>
+</head>
+<body>
+<iframe id="gl" src="https://sh.vvplan.cn/gerenzhuye/gl-universe/" title="GL 层群宇宙" allowfullscreen></iframe>
+<div class="fallback" id="fb">
+  <div>无法加载内容，请点击下方链接进入：</div>
+  <a href="https://sh.vvplan.cn/gerenzhuye/gl-universe/">打开 GL 层群宇宙 →</a>
+</div>
+<script>
+  var f = document.getElementById('gl');
+  var fb = document.getElementById('fb');
+  var done = false;
+  function loaded() { if (!done) { done = true; fb.style.display = 'none'; } }
+  f.addEventListener('load', loaded);
+  /* 兜底: 10 秒内 iframe 无内容则显示链接 */
+  setTimeout(function () {
+    if (!done) {
+      try {
+        var hasContent = false;
+        try { hasContent = !!(f.contentDocument && f.contentDocument.body && f.contentDocument.body.children.length); } catch (e) {}
+        if (!hasContent) { fb.style.display = 'flex'; }
+      } catch (e) { fb.style.display = 'flex'; }
+    }
+  }, 10000);
+</script>
+</body>
+</html>
