@@ -12,10 +12,16 @@
   .fallback { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #98a0b3; font: 14px/1.8 'PingFang SC','Microsoft YaHei',sans-serif; background: #010402; text-align: center; padding: 24px; }
   .fallback a { color: #a8ccf0; }
   @media (prefers-reduced-motion: reduce) { iframe#gl { animation: none !important; } }
+  .fab { position: fixed; right: 14px; bottom: 16px; z-index: 10; padding: 8px 13px; border-radius: 999px;
+    border: 1px solid #3a2f13; background: rgba(8,7,2,.82); color: #d8b558; text-decoration: none;
+    font: 13px/1.4 'PingFang SC','Microsoft YaHei',sans-serif; letter-spacing: .04em;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .fab:active { transform: scale(.97); }
 </style>
 </head>
 <body>
 <iframe id="gl" src="https://sh.vvplan.cn/gerenzhuye/gl-universe/" title="GL 层群宇宙" allowfullscreen></iframe>
+<a class="fab" href="https://sh.vvplan.cn/gerenzhuye/gl-universe/editor/" target="_blank" rel="noopener">✎ 创作端口</a>
 <div class="fallback" id="fb">
   <div>无法加载内容，请点击下方链接进入：</div>
   <a href="https://sh.vvplan.cn/gerenzhuye/gl-universe/">打开 GL 层群宇宙 →</a>
