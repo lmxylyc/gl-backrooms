@@ -1,0 +1,1785 @@
+/* ==========================================================
+   R.O.R 创作端口 v2.0 · 协作编辑脚本
+   账号系统(注册/登录/审核) + GitHub Contents API 读写
+   每个页面保存时生成独立子网址: w/<slug>.html
+   ========================================================== */
+(function () {
+  "use strict";
+
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+  var GL = window.GL || {};
+  var DEFAULTS = {
+    repo: (GL.config && GL.config.repo) || "lmxylyc/gerenzhuye",
+    path: (GL.config && GL.config.contentPath) || "gerenzhuye/gl-universe/content"
+  };
+  var META_KEY = "gl_editor_meta_v1";
+  var SESSION_KEY = "gl_auth_v1";
+  var params = new URLSearchParams(window.location.search);
+
+  /* 清洗外部输入(URL 参数/localStorage): 去掉 ASCII 控制字符(换行/回车/制表等),
+     Chrome 等内核会对含控制字符的 fetch URL 抛 "Failed to execute 'fetch' on 'Window': Invalid value" */
+  function cleanStr(s) {
+    return String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  }
+
+  if (params.get("repo")) DEFAULTS.repo = cleanStr(params.get("repo"));
+  if (params.get("path")) DEFAULTS.path = cleanStr(params.get("path"));
+
+  var cfg = { repo: DEFAULTS.repo, path: DEFAULTS.path, token: "" };
+  var siteConfig = { site: { name: "GL 层群宇宙", allowRegister: true }, setupKey: "", token: "" };
+  var users = [];
+  var auth = null;          // 当前登录用户 {u, display, role, ...}
+  var mode = "archives";
+  var listItems = [];
+  var editing = null;       // {name, path, sha}
+  var editingOldSlug = null;
+  var editingDate = null;
+  var previewOn = false;
+  var toastTimer = 0;
+
+  var CATS = ["层级", "组织", "人物", "科技", "事件", "术语", "其他"];
+  var CAT_PREFIX = { "层级": "GL-LVL", "组织": "GL-ORG", "人物": "GL-PSN", "科技": "GL-TECH", "事件": "GL-EVT", "术语": "GL-TRM", "其他": "GL-OTH" };
+  var DIRS = { archives: "archives", docs: "docs" };
+  var USERS_FILE = "users.json";
+  var CONFIG_FILE = "site-config.json";
+  var W_DIR = "w";
+
+  /* 独立页面目录: w/ 与 content/ 平级。
+     cfg.path 为 content 目录(现在是仓库根下的 "content"), 取父级拼 w;
+     当 content 就在仓库根时(无父级), w 目录即根下的 "w"。 */
+  function wDir() {
+    var base = String(cfg.path || "").replace(/\/+$/, "");
+    var last = base.lastIndexOf("/");
+    var parent = last > 0 ? base.slice(0, last) : "";
+    return parent ? parent + "/" + W_DIR : W_DIR;
+  }
+
+  /* ================= 基础工具 ================= */
+
+  function esc(s) { return window.GLPage.esc(s); }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  /* 写作口令规整: 去首尾空白 + 全角转半角。
+     手机上中文输入法常打出全角字母/数字(如 ｇｌ－２０２６)、复制时常带空格,
+     这些都会让解密失败却只报「口令错误」——这是其他设备注册/保存失败最常见的原因 */
+  function normPass(s) {
+    var t = String(s == null ? "" : s).replace(/\u3000/g, " ").replace(/[\uFF01-\uFF5E]/g, function (ch) {
+      return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+    });
+    return t.trim();
+  }
+  function encPath(p) { return p.split("/").map(encodeURIComponent).join("/"); }
+  function b64Encode(s) { return btoa(unescape(encodeURIComponent(s))); }
+  function b64Decode(b) { return decodeURIComponent(escape(atob(b))); }
+  function slugOf(meta) { return window.GLPage.slugOf(meta); }
+  function pageURL(slug) { return window.GLPage.pageURL(slug); }
+
+  /* 安全 fetch: fetch 的 URL 解析与 RequestInit 校验是同步抛错,
+     这里统一 try/catch, 并预检 URL(可解析 + 无控制字符), 非法时走 Promise.reject
+     而不是让浏览器抛同步 TypeError("Failed to execute 'fetch' on 'Window': Invalid value") */
+  function safeFetch(url, init) {
+    try {
+      var u = cleanStr(url);
+      if (!u) return Promise.reject(new Error("请求 URL 无效"));
+      new URL(u, window.location.href); /* 解析失败会同步抛错 */
+      return fetch(u, init);
+    } catch (e) {
+      try { console.warn("[gl] fetch 已被安全拦截: " + (e && e.message ? e.message : e) + " | " + String(url)); } catch (e2) { /* 忽略 */ }
+      return Promise.reject(e);
+    }
+  }
+
+  function toast(msg, isErr) {
+    var t = $("#toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.className = "toast show" + (isErr ? " err" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = "toast"; }, 2400);
+  }
+
+  function canWrite() {
+    return auth && (auth.role === "admin" || auth.role === "author");
+  }
+
+  function isAdmin() {
+    return auth && auth.role === "admin";
+  }
+
+  /* ================= 存储 ================= */
+
+  function loadMeta() {
+    try {
+      var raw = localStorage.getItem(META_KEY);
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o.repo) cfg.repo = cleanStr(o.repo);
+        if (o.path) cfg.path = cleanStr(o.path);
+      }
+    } catch (e) { /* 忽略 */ }
+  }
+  function saveMeta() {
+    try { localStorage.setItem(META_KEY, JSON.stringify({ repo: cfg.repo, path: cfg.path })); } catch (e) { /* 忽略 */ }
+  }
+
+  /* ================= GitHub API ================= */
+
+  function ghFetch(url) {
+    if (!url || typeof url !== "string") {
+      return Promise.reject(new Error("请求 URL 无效"));
+    }
+    return safeFetch(url, {
+      headers: cfg.token ? { Authorization: "Bearer " + cfg.token, Accept: "application/vnd.github+json" } : { Accept: "application/vnd.github+json" },
+      cache: "no-store"
+    }).then(function (r) {
+      if (r.status === 404) { var e = new Error("404 不存在"); e.status = 404; throw e; }
+      if (r.status === 401) { var e2 = new Error("令牌无效"); e2.status = 401; throw e2; }
+      if (r.status === 403) { var e3 = new Error("令牌权限不足或限流"); e3.status = 403; throw e3; }
+      if (!r.ok) {
+        return r.json().then(function (j) {
+          var e4 = new Error((j && j.message) || ("HTTP " + r.status));
+          e4.status = r.status;
+          throw e4;
+        });
+      }
+      return r.json();
+    });
+  }
+
+  function retryOnce(fn) {
+    return fn().catch(function (e) {
+      if (e.status && e.status !== 500 && e.status !== 502 && e.status !== 503) throw e;
+      return new Promise(function (res, rej) {
+        setTimeout(function () { fn().then(res, rej); }, 900);
+      });
+    });
+  }
+
+  /* 公开读取（无需令牌）: 优先同源(经站点CDN, 国内可达), 失败回退 raw.githubusercontent */
+  function rawGet(path) {
+    if (!path || typeof path !== "string") {
+      return Promise.reject(new Error("文件路径无效"));
+    }
+    var rel = "";
+    if (cfg.path && path.indexOf(cfg.path + "/") === 0) {
+      /* 编辑器页面位于 <站点>/editor/, 内容文件位于 <站点>/<content目录>/,
+         同源直取需带上 content 目录段(如 ../content/users.json), 404 再回退 raw */
+      var last = cfg.path.split("/").pop() || "content";
+      rel = "../" + last + "/" + path.slice(cfg.path.length + 1);
+    }
+    if (rel) {
+      /* 加时间戳参数: 每次都是新 URL, 绕开 CDN/浏览器对 content/*.json 的缓存,
+         避免某台设备拿到旧的 site-config.json(旧密文 → 正确口令也解不开) */
+      var bust = rel + (rel.indexOf("?") >= 0 ? "&" : "?") + "_t=" + Date.now();
+      return safeFetch(bust, { cache: "no-store" }).then(function (r) {
+        if (r.ok) return r.text().then(function (t) {
+          /* 防 CDN 软404(HTTP 200 返回 HTML): users.json/site-config.json 必须是 JSON,
+             否则视为失败, 走 raw 回退, 避免账号列表被静默置空导致永远登录失败 */
+          var c = t.trim().charAt(0);
+          if (c !== "{" && c !== "[") { var e = new Error("not json"); e.status = 404; throw e; }
+          return t;
+        });
+        var e = new Error("HTTP " + r.status);
+        e.status = r.status;
+        throw e;
+      }).catch(function (e) {
+        return rawGetFallback(path, e);
+      });
+    }
+    return rawGetFallback(path);
+  }
+  function rawGetFallback(path) {
+    if (!cfg.repo || typeof cfg.repo !== "string") {
+      return Promise.reject(new Error("仓库配置无效，请检查 config.js 中的 repo 设置"));
+    }
+    return safeFetch("https://raw.githubusercontent.com/" + cfg.repo + "/HEAD/" + encPath(path) + "?_t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) {
+        if (r.status === 404) { var e = new Error("404"); e.status = 404; throw e; }
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.text();
+      });
+  }
+
+  function listDir(dir) {
+    if (!cfg.repo || typeof cfg.repo !== "string") {
+      return Promise.reject(new Error("仓库配置无效，请检查 config.js 中的 repo 设置"));
+    }
+    if (!dir || typeof dir !== "string") {
+      return Promise.reject(new Error("目录路径无效"));
+    }
+    var url = "https://api.github.com/repos/" + cfg.repo + "/contents/" + encPath(dir);
+    return retryOnce(function () { return ghFetch(url); });
+  }
+
+  function getFile(path) {
+    if (!cfg.repo || typeof cfg.repo !== "string") {
+      return Promise.reject(new Error("仓库配置无效，请检查 config.js 中的 repo 设置"));
+    }
+    if (!path || typeof path !== "string") {
+      return Promise.reject(new Error("文件路径无效"));
+    }
+    var url = "https://api.github.com/repos/" + cfg.repo + "/contents/" + encPath(path);
+    return retryOnce(function () { return ghFetch(url); });
+  }
+
+  /* ================= 写入: GitHub Actions 分发 =================
+     Contents API 提交在本仓库与 git 分支不一致（文件不会部署到 Pages），
+     因此所有写入改为触发 publish.yml 工作流, 由 Actions 用 git 提交。 */
+
+  /* 触发 publish.yml（payloadObj 为空文件列表时工作流会以 NO_CHANGES 成功结束, 可用于自检） */
+  function dispatchPayload(token, payloadObj) {
+    var payload = b64Encode(JSON.stringify(payloadObj));
+    var url = "https://api.github.com/repos/" + cfg.repo + "/actions/workflows/publish.yml/dispatches";
+    return retryOnce(function () {
+      return safeFetch(url, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" },
+        body: JSON.stringify({ ref: "main", inputs: { payload: payload } })
+      }).then(function (r) {
+        if (r.ok) return true;
+        return r.json().then(function (j) {
+          var e = new Error((j && j.message) || ("HTTP " + r.status));
+          e.status = r.status;
+          if (r.status === 401 || r.status === 403 || r.status === 404) {
+            e.hint = "令牌无效或权限不足：GitHub 令牌需拥有 Contents: Read and write 与 Actions: Read and write 权限，且未被过期/吊销。请站长在 管理后台 → 系统配置 更新写入令牌。";
+          }
+          throw e;
+        });
+      });
+    });
+  }
+
+  function actionPublish(payloadObj) {
+    return ensureToken().then(function (tok) {
+      cfg.token = tok;
+      return dispatchPayload(tok, payloadObj).then(function () { return waitForRun(120000); });
+    }).catch(function (e) {
+      /* 用口令解出来的令牌被 GitHub 拒绝(401/403): 清掉本机缓存的口令, 下次重新询问,
+         避免一台设备拿着过期/错误的缓存口令永久失败 */
+      if (e && (e.status === 401 || e.status === 403)) {
+        cfg.token = "";
+        clearPass();
+      }
+      throw e;
+    });
+  }
+
+  function waitForRun(deadlineMs) {
+    var url = "https://api.github.com/repos/" + cfg.repo + "/actions/runs?event=workflow_dispatch&branch=main&per_page=1";
+    var deadline = Date.now() + (deadlineMs || 120000);
+    var adopted = null;
+    return new Promise(function (resolve, reject) {
+      function poll() {
+        if (Date.now() > deadline) { reject(new Error("发布超时, 请稍后刷新确认")); return; }
+        ghFetch(url).then(function (data) {
+          var runs = (data && data.workflow_runs) || [];
+          var run = runs[0];
+          if (!run) { setTimeout(poll, 3000); return; }
+          if (!adopted) {
+            /* 采纳分发后出现的第一个新运行 */
+            var age = Date.now() - new Date(run.created_at).getTime();
+            if (age > 15000) { setTimeout(poll, 3000); return; }
+            adopted = run;
+          }
+          if (run.id !== adopted.id) { setTimeout(poll, 3000); return; }
+          if (run.status === "completed") {
+            if (run.conclusion === "success") resolve(run);
+            else reject(new Error("发布失败(" + (run.conclusion || "unknown") + ")。请站长查看工作流日志: https://github.com/" + cfg.repo + "/actions/runs/" + run.id + "（常见原因：仓库 GL_DEPLOY_TOKEN secret 未配置/已失效，或推送被拒）"));
+          } else {
+            setTimeout(poll, 3000);
+          }
+        }).catch(function () { setTimeout(poll, 3000); });
+      }
+      setTimeout(poll, 4000);
+    });
+  }
+
+  /* 写入接口（保留原签名, 内部走 Actions） */
+  function putFile(path, content, sha, message) {
+    return actionPublish({ files: [{ path: path, b64: b64Encode(content) }], dels: [], message: message });
+  }
+
+  function delFile(path, sha, message) {
+    return actionPublish({ files: [], dels: [path], message: message });
+  }
+
+  /* ================= 账号系统 ================= */
+
+  function hashPw(salt, pw) { return window.sha256Hex(salt + "::" + pw); }
+  function makeSalt() {
+    var chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    var s = "";
+    for (var i = 0; i < 16; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+  function findUser(u) {
+    for (var i = 0; i < users.length; i++) if (users[i].u === u) return users[i];
+    return null;
+  }
+
+  /* 读 users.json（404 视为空） */
+  function loadUsers() {
+    return rawGet(cfg.path + "/" + USERS_FILE).then(function (text) {
+      var o;
+      try {
+        o = JSON.parse(text);
+      } catch (e) {
+        /* 不再静默置空: 返回的很可能不是 JSON(CDN 错页/网关页), 明确抛出让用户可见 */
+        return Promise.reject(new Error("users.json 不是合法 JSON, 开头: " + String(text).replace(/\s+/g, " ").slice(0, 100)));
+      }
+      users = Array.isArray(o.users) ? o.users : [];
+      return users;
+    }).catch(function (e) {
+      if (e.status === 404) { users = []; return users; }
+      throw e;
+    });
+  }
+
+/* 令牌加密存储: 以「写作口令」派生密钥流做异或加密, 密文为 盐:hex */
+  function tokenKeyStream(key, salt, len) {
+    var hex = "";
+    var n = 0;
+    while (hex.length < len * 2) { hex += window.sha256Hex(salt + "::" + key + "::" + n); n++; }
+    var bytes = [];
+    for (var i = 0; i < len; i++) bytes.push(parseInt(hex.substr(i * 2, 2), 16));
+    return bytes;
+  }
+  function encryptToken(token, key) {
+    if (!token || !key) return "";
+    var salt = makeSalt();
+    var ks = tokenKeyStream(key, salt, token.length);
+    var out = "";
+    for (var i = 0; i < token.length; i++) {
+      out += ("0" + (token.charCodeAt(i) ^ ks[i]).toString(16)).slice(-2);
+    }
+    return salt + ":" + out;
+  }
+  function decryptToken(enc, key) {
+    var p = String(enc || "").split(":");
+    if (p.length !== 2 || !p[0] || !p[1]) return "";
+    var salt = p[0], hex = p[1];
+    var ks = tokenKeyStream(key, salt, hex.length / 2);
+    var out = "";
+    for (var i = 0; i < hex.length; i += 2) {
+      out += String.fromCharCode(parseInt(hex.substr(i, 2), 16) ^ ks[i / 2]);
+    }
+    return out;
+  }
+  /* 校验解密后的 token 不含控制字符(错误口令会产生乱码含控制字符,导致 fetch header 非法) */
+  function isValidToken(t) {
+    if (!t || typeof t !== "string") return false;
+    for (var i = 0; i < t.length; i++) {
+      var c = t.charCodeAt(i);
+      if (c < 32 || c === 127) return false;
+    }
+    return true;
+  }
+  var PASS_KEY = "gl_editor_pass";
+  function getPass() { try { return localStorage.getItem(PASS_KEY); } catch (e) { return null; } }
+  function setPass(p) { try { localStorage.setItem(PASS_KEY, p); return true; } catch (e) { return false; } }
+  function clearPass() { try { localStorage.removeItem(PASS_KEY); } catch (e) { /* 忽略 */ } }
+
+  /* 用口令解锁令牌: 先按规整后的口令, 再按原样(兼容历史上用带空格/全角口令加密的数据) */
+  function tryUnlock(enc, pass) {
+    if (!enc || !pass) return null;
+    var cands = [normPass(pass)];
+    if (cands[0] !== String(pass)) cands.push(String(pass));
+    for (var i = 0; i < cands.length; i++) {
+      try {
+        var t = decryptToken(enc, cands[i]);
+        if (isValidToken(t)) return { token: t, pass: cands[i] };
+      } catch (e) { /* 换下一个候选 */ }
+    }
+    return null;
+  }
+
+  /* 写操作前确保令牌可用; 令牌已加密时要求输入写作口令 */
+  function ensureToken() {
+    if (cfg.token && isValidToken(cfg.token)) return Promise.resolve(cfg.token);
+    if (!siteConfig.tokenEnc) return Promise.reject(new Error("站点未配置写入令牌（请联系站长在管理后台配置）"));
+    var p = getPass();
+    if (p) {
+      var hit = tryUnlock(siteConfig.tokenEnc, p);
+      if (hit) {
+        cfg.token = hit.token;
+        if (hit.pass !== p) setPass(hit.pass);
+        return Promise.resolve(cfg.token);
+      }
+      /* 缓存口令已对不上云端密文: 清掉, 改为询问, 避免这台设备永久报「口令错误」 */
+      cfg.token = "";
+      clearPass();
+    }
+    return new Promise(function (resolve, reject) {
+      modal("写作口令", "令牌已加密。请输入站长提供的【写作口令】以继续（注册 / 保存内容通用，本机只需输入一次）。<br><span class=\"dim\">口令区分大小写；建议直接粘贴，空格与全角字符会自动纠正。忘记口令请联系站长。</span>", "解锁", function (val) {
+        var hit2 = val ? tryUnlock(siteConfig.tokenEnc, val) : null;
+        if (hit2) {
+          cfg.token = hit2.token;
+          if (!setPass(hit2.pass)) {
+            /* localStorage 被禁(例如在 iframe 内被当作第三方存储限制): 本次可用, 但下次会再问 */
+            toast("本设备无法记住口令，下次还需再输入（建议直接打开创作端口原网址）", true);
+          }
+          resolve(hit2.token);
+          return;
+        }
+        if (!val) { reject(new Error("未输入口令")); return; }
+        /* 某台设备可能仍拿着旧的 site-config.json(旧密文): 强制拉一次最新配置再试一遍 */
+        loadConfig().then(function () {
+          var hit3 = tryUnlock(siteConfig.tokenEnc, val);
+          if (!hit3) throw new Error("口令错误");
+          cfg.token = hit3.token;
+          if (!setPass(hit3.pass)) toast("本设备无法记住口令，下次还需再输入", true);
+          resolve(hit3.token);
+        }).catch(function () {
+          reject(new Error("口令错误"));
+        });
+      }, false, true, "text");
+    });
+  }
+
+  /* 读 site-config.json（404 视为默认） */
+  function loadConfig() {
+    return rawGet(cfg.path + "/" + CONFIG_FILE).then(function (text) {
+      try {
+        var o = JSON.parse(text);
+        siteConfig = {
+          site: o.site || { name: "GL 层群宇宙", allowRegister: true },
+          setupKey: o.setupKey || "",
+          token: o.token || "",
+          tokenEnc: o.tokenEnc || ""
+        };
+      } catch (e) { /* 保持默认 */ }
+      /* 修复: 旧的 decodeToken 未定义导致 boot 崩溃; 明文 token 直接使用, 加密令牌由 ensureToken() 用写作口令解密 */
+      cfg.token = siteConfig.token || "";
+      return siteConfig;
+    }).catch(function (e) {
+      if (e.status === 404) return siteConfig;
+      throw e;
+    });
+  }
+
+  /* 写 users.json（带并发合并重试） */
+  function updateUsers(mutator, msg) {
+    function read() {
+      return ensureToken().then(function () {
+        return getFile(cfg.path + "/" + USERS_FILE).then(function (data) {
+          var obj = JSON.parse(b64Decode(data.content));
+          if (!Array.isArray(obj.users)) obj.users = [];
+          return { obj: obj, sha: data.sha };
+        }).catch(function (e) {
+          if (e.status === 404) return { obj: { version: 1, users: [] }, sha: null };
+          throw e;
+        });
+      });
+    }
+    function attempt() {
+      return read().then(function (r) {
+        mutator(r.obj.users);
+        return putFile(cfg.path + "/" + USERS_FILE, JSON.stringify(r.obj, null, 2) + "\n", r.sha, msg);
+      });
+    }
+    return attempt().catch(function (e) {
+      if (e.status === 409) return attempt();
+      throw e;
+    });
+  }
+
+  function persistSession(u) {
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({ u: u, at: Date.now() })); } catch (e) { /* 忽略 */ }
+  }
+  function clearSession() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* 忽略 */ }
+  }
+
+  function setAuth(user) {
+    auth = user;
+    persistSession(user.u);
+    $("#user-chip").innerHTML = esc(user.display || user.u) + ' <span class="role">[' + esc(user.role) + "]</span>";
+    $("#user-chip").classList.remove("hidden");
+    $("#btn-admin").classList.toggle("hidden", !isAdmin());
+    $("#topbar").classList.remove("hidden");
+    $("#view-auth").classList.add("hidden");
+    showView("list");
+    loadList(true);
+  }
+
+  function logout() {
+    auth = null;
+    clearSession();
+    $("#topbar").classList.add("hidden");
+    showView("auth");
+    renderAuthUI();
+  }
+
+  function authError(msg) {
+    var el = $("#auth-err");
+    el.classList.remove("hidden");
+    el.textContent = msg;
+  }
+  function clearAuthError() {
+    $("#auth-err").classList.add("hidden");
+  }
+
+  /* ---------------- 登录 ---------------- */
+
+  function doLogin(u, pw) {
+    clearAuthError();
+    var user = findUser(u);
+    if (!user) {
+      authError("账号库中找不到 \"" + u + "\"(当前可登录 " + users.length + " 个账号)。若提示 0 个, 说明 users.json 未加载成功, 请按 Ctrl+F5 强刷或开无痕窗口重试");
+      return;
+    }
+    if (typeof pw !== "string" || hashPw(user.salt, pw) !== user.hash) {
+      authError("密码错误(用户 " + u + " 存在)。注意: 密码区分大小写, 请勿含前后空格/全角字符");
+      return;
+    }
+    setAuth(user);
+  }
+
+  /* ---------------- 注册 ---------------- */
+
+  function validateUsername(u) {
+    return /^[a-z0-9_-]{2,20}$/.test(u);
+  }
+
+  function doRegister(u, display, pw, key, pass) {
+    clearAuthError();
+    if (!validateUsername(u)) { authError("用户名需为 2-20 位小写字母/数字/_/-"); return; }
+    if (!display || display.length > 20) { authError("昵称不能为空且不超过 20 字"); return; }
+    if (!pw || pw.length < 6) { authError("密码至少 6 位"); return; }
+    if (findUser(u)) { authError("用户名已被占用"); return; }
+    if (!siteConfig.site.allowRegister && !key) { authError("站点当前未开放注册，请联系站长"); return; }
+
+    /* 作者在注册表单里直接填写作口令: 先就地校验并缓存, 免得提交后弹窗再出错 */
+    if (pass) {
+      var ur = tryUnlock(siteConfig.tokenEnc, pass);
+      if (!ur) {
+        authError("写作口令不正确，注册未提交。\n> 口令区分大小写，请让站长原样复制给你（粘贴最稳妥，空格/全角字符会自动纠正）。\n> 站长可在 管理后台 → 系统配置 点【验证令牌与口令】确认当前口令。");
+        return;
+      }
+      cfg.token = ur.token;
+      setPass(ur.pass);
+    }
+
+    var isFounder = !!(key && siteConfig.setupKey && key === siteConfig.setupKey);
+    var hasAdmin = users.some(function (x) { return x.role === "admin"; });
+
+    if (key && !isFounder) { authError("设立密钥不正确"); return; }
+    if (isFounder && hasAdmin) { authError("站点已有站长账号，设立密钥仅用于首次创建"); return; }
+
+    var salt = makeSalt();
+    var newUser = {
+      u: u,
+      salt: salt,
+      hash: hashPw(salt, pw),
+      display: display,
+      bio: "",
+      role: isFounder ? "admin" : "pending",
+      joined: today()
+    };
+
+    updateUsers(function (arr) {
+      /* 去重后追加 */
+      for (var i = arr.length - 1; i >= 0; i--) if (arr[i].u === u) arr.splice(i, 1);
+      arr.push(newUser);
+    }, "chore(gl-universe): 注册账号 " + u + (isFounder ? " (站长)" : " (待审核)") + " by " + u).then(function () {
+      users.push(newUser);
+      if (isFounder) {
+        toast("站长账号已创建 ✓");
+        setAuth(newUser);
+      } else {
+        toast("注册成功，等待站长审核");
+        $("#a-u").value = u;
+        switchAuthTab("login");
+        $("#a-p").focus();
+      }
+    }).catch(function (e) {
+      var m = (e && e.message ? String(e.message) : String(e || "未知错误"));
+      var hint;
+      if (e && e.hint) {
+        hint = "\n> " + e.hint;
+      } else if (/口令|未输入|Unlock/i.test(m)) {
+        hint = "\n> 注册需要写入权限：请输入站长提供的【写作口令】（与作者保存内容时输入的同一口令）。\n> 口令区分大小写，粘贴最稳妥（空格/全角字符会自动纠正）。仍失败时请站长在 管理后台 → 系统配置 点【验证令牌与口令】。";
+      } else if (e.status === 401 || /令牌无效|Bad credentials/i.test(m)) {
+        hint = "\n> GitHub 令牌已失效（可能已过期或被吊销）。请站长在 管理后台 → 系统配置 填入新令牌并保存。";
+      } else if (e.status === 403 || /权限不足|not accessible|Resource not accessible/i.test(m)) {
+        hint = "\n> 令牌权限不足：请在 GitHub 确认令牌勾选了 Contents: Read and write 与 Actions: Read and write，且未被限流。";
+      } else if (/Failed to fetch|NetworkError|无法连接|发布超时|超时|network|api\.github\.com/i.test(m)) {
+        hint = "\n> 该设备网络无法连接 GitHub API（api.github.com）。请检查网络 / 代理后重试。";
+      } else {
+        hint = "\n> 站点写入令牌未配置或无效时无法注册，请联系站长（可让站长查看 GitHub Actions 日志定位原因）。";
+      }
+      authError("注册失败: " + m + hint);
+    });
+  }
+
+  /* ---------------- 站长初始化 ---------------- */
+
+  function doBootstrap(key, token, u, display, pw) {
+    clearAuthError();
+    if (!key || !token || !u || !display || !pw) { authError("初始化需填写全部字段"); return; }
+    if (!validateUsername(u)) { authError("站长用户名需为 2-20 位小写字母/数字/_/-"); return; }
+    if (pw.length < 6) { authError("密码至少 6 位"); return; }
+
+    cfg.token = token;
+    var salt = makeSalt();
+    var founder = {
+      u: u, salt: salt, hash: hashPw(salt, pw),
+      display: display, bio: "站长", role: "admin", joined: today()
+    };
+
+    var configJson = JSON.stringify({
+      version: 1,
+      site: { name: siteConfig.site.name || "GL 层群宇宙", allowRegister: true },
+      setupKey: key,
+      token: "",
+      tokenEnc: encryptToken(token, key)
+    }, null, 2);
+
+    putFile(cfg.path + "/" + CONFIG_FILE, configJson, null, "chore(gl-universe): 站点初始化 by " + u).then(function () {
+      siteConfig.setupKey = key;
+      siteConfig.token = token;
+      siteConfig.tokenEnc = encryptToken(token, key);
+      setPass(key);
+      return updateUsers(function (arr) {
+        for (var i = arr.length - 1; i >= 0; i--) if (arr[i].u === u) arr.splice(i, 1);
+        arr.push(founder);
+      }, "chore(gl-universe): 创建站长账号 " + u + " by " + u);
+    }).then(function () {
+      users.push(founder);
+      toast("站点初始化完成 ✓");
+      setAuth(founder);
+    }).catch(function (e) {
+      authError("初始化失败: " + (e.message || e) + "\n> 提示: 请确认令牌对 content/ 目录有读写权限。");
+    });
+  }
+
+  /* ================= 视图切换 ================= */
+
+  function showView(name) {
+    ["auth", "list", "edit", "admin", "profile"].forEach(function (v) {
+      $("#view-" + v).classList.toggle("hidden", v !== name);
+    });
+    var bar = $("#actionbar");
+    bar.classList.toggle("hidden", name !== "list" && name !== "edit");
+    if (name === "edit") {
+      $("#bar-refresh").textContent = "预览";
+      $("#bar-new").textContent = "保存";
+    } else {
+      $("#bar-refresh").textContent = "↻ 刷新";
+      $("#bar-new").textContent = "＋ 新建";
+    }
+    window.scrollTo(0, 0);
+  }
+
+  /* ================= 列表 ================= */
+
+  function currentDir() { return cfg.path + "/" + DIRS[mode]; }
+
+  function loadList(showBusy) {
+    var meta = $("#list-meta");
+    var errBox = $("#list-error");
+    var emptyEl = $("#empty-state");
+    if (showBusy) meta.textContent = "正在从 GitHub 拉取 ...";
+    errBox.classList.add("hidden");
+    return listDir(currentDir()).then(function (arr) {
+      var files = Array.isArray(arr) ? arr.filter(function (f) { return f.type === "file"; }) : [];
+      listItems = files.map(function (f) { return { name: f.name, path: f.path, sha: f.sha, size: f.size || 0 }; });
+      meta.textContent = "共 " + listItems.length + " 条 · " + currentDir() + " · " + new Date().toLocaleTimeString("zh-CN");
+      emptyEl.classList.toggle("hidden", listItems.length > 0);
+      renderList();
+      handlePageParam();
+      return listItems;
+    }).catch(function (e) {
+      listItems = [];
+      renderList();
+      emptyEl.classList.add("hidden");
+      errBox.classList.remove("hidden");
+      errBox.innerHTML = "> 连接失败: " + esc(e.message || e) +
+        "<br>→ 目录不存在是正常的，新建第一条内容会自动创建。" +
+        "<br>→ 令牌失效或权限不足时请联系站长。";
+      throw e;
+    });
+  }
+
+  function renderList() {
+    var ul = $("#item-list");
+    ul.innerHTML = "";
+    listItems.forEach(function (it) {
+      var li = document.createElement("li");
+      li.className = "item";
+      var ext = it.name.split(".").pop();
+      var size = it.size > 1024 ? (it.size / 1024).toFixed(1) + " KB" : it.size + " B";
+      li.innerHTML =
+        '<div class="item-title">' + esc(it.name) + "</div>" +
+        '<div class="item-meta">' + esc(ext.toUpperCase()) + " · " + size + "</div>" +
+        '<div class="item-ops">' +
+        '<button type="button" data-act="edit">编辑</button>' +
+        '<button type="button" data-act="dl">备份</button>' +
+        '<button type="button" data-act="del" class="op-del">删除</button>' +
+        "</div>";
+      ul.appendChild(li);
+    });
+  }
+
+  /* 从 ?page=<slug> 直达编辑 */
+  function handlePageParam() {
+    var slug = params.get("page");
+    if (!slug) return;
+    params.delete("page");
+    var target = null;
+    for (var i = 0; i < listItems.length; i++) {
+      var it = listItems[i];
+      if (it.name === slug || it.name === slug + ".json" || it.name === slug + ".md") { target = it; break; }
+    }
+    if (!target) { toast("未找到页面: " + slug, true); return; }
+    openEdit(target);
+  }
+
+  /* ================= 编辑 ================= */
+
+  function openNew() {
+    editing = null;
+    editingOldSlug = null;
+    editingDate = null;
+    previewOn = false;
+    $("#save-banner").classList.add("hidden");
+    showView("edit");
+    if (mode === "archives") {
+      $("#form-archive").classList.remove("hidden");
+      $("#form-doc").classList.add("hidden");
+      resetArchiveForm();
+      $("#f-id").value = suggestId($("#f-cat").value, listItems);
+      $("#edit-title").textContent = "新建档案卡片 · " + $("#f-id").value;
+    } else {
+      $("#form-doc").classList.remove("hidden");
+      $("#form-archive").classList.add("hidden");
+      resetDocForm();
+      $("#d-id").value = suggestDocId(listItems);
+      $("#edit-title").textContent = "新建长文档 · " + $("#d-id").value;
+    }
+    $("#preview-panel").classList.add("hidden");
+  }
+
+  function openEdit(it) {
+    editing = it;
+    editingOldSlug = null;
+    editingDate = null;
+    previewOn = false;
+    $("#save-banner").classList.add("hidden");
+    showView("edit");
+    $("#list-meta").textContent = "正在读取 " + it.name + " ...";
+    getFile(it.path).then(function (data) {
+      var content = b64Decode(data.content || "");
+      if (mode === "archives") {
+        $("#form-archive").classList.remove("hidden");
+        $("#form-doc").classList.add("hidden");
+        var card = parseArchive(content);
+        fillArchiveForm(card);
+        editingDate = card.date || null;
+        editingOldSlug = slugOf(card);
+        $("#edit-title").textContent = "编辑 · " + (card.title || it.name);
+      } else {
+        $("#form-doc").classList.remove("hidden");
+        $("#form-archive").classList.add("hidden");
+        var doc = parseDoc(content);
+        fillDocForm(doc);
+        editingDate = doc.date || null;
+        editingOldSlug = slugOf(doc);
+        $("#edit-title").textContent = "编辑 · " + (doc.title || it.name);
+      }
+    }).catch(function (e) {
+      toast("读取失败: " + (e.message || e), true);
+      showView("list");
+    });
+  }
+
+  /* ---------------- 表单 ---------------- */
+
+  function resetArchiveForm() {
+    $("#f-title").value = "";
+    $("#f-cat").value = CATS[0];
+    $("#f-tags").value = "";
+    $("#f-author").value = auth ? auth.display : "";
+    $("#f-body").value = "";
+    $("#kv-box").innerHTML = "";
+    addKvRow("全称", "");
+    addKvRow("性质", "");
+  }
+
+  function addKvRow(k, v) {
+    var box = $("#kv-box");
+    var row = document.createElement("div");
+    row.className = "kv-row";
+    row.innerHTML =
+      '<input class="finput kv-k" type="text" placeholder="字段名" value="' + esc(k || "") + '" autocomplete="off">' +
+      '<textarea class="finput kv-v" rows="2" placeholder="字段内容"></textarea>' +
+      '<button type="button" class="kv-del" aria-label="删除字段">×</button>';
+    var va = row.querySelector(".kv-v");
+    if (v !== undefined && v !== null) va.value = v;
+    row.querySelector(".kv-del").addEventListener("click", function () { row.remove(); });
+    box.appendChild(row);
+  }
+
+  function collectArchive() {
+    var fields = [];
+    $$("#kv-box .kv-row").forEach(function (row) {
+      var k = row.querySelector(".kv-k").value.trim();
+      var v = row.querySelector(".kv-v").value.trim();
+      if (k) fields.push({ k: k, v: v });
+    });
+    return {
+      id: $("#f-id").value.trim(),
+      title: $("#f-title").value.trim(),
+      category: $("#f-cat").value,
+      tags: splitTags($("#f-tags").value),
+      author: $("#f-author").value.trim(),
+      date: editingDate || today(),
+      fields: fields,
+      body: $("#f-body").value
+    };
+  }
+
+  function fillArchiveForm(card) {
+    $("#f-id").value = card.id || "";
+    $("#f-title").value = card.title || "";
+    $("#f-cat").value = CATS.indexOf(card.category) >= 0 ? card.category : "其他";
+    $("#f-tags").value = (card.tags || []).join(", ");
+    $("#f-author").value = card.author || "";
+    $("#f-body").value = card.body || "";
+    $("#kv-box").innerHTML = "";
+    var fs = card.fields && card.fields.length ? card.fields : [{ k: "", v: "" }];
+    fs.forEach(function (f) { addKvRow(f.k, f.v); });
+  }
+
+  function parseArchive(text) {
+    try {
+      var o = JSON.parse(text);
+      return {
+        id: o.id || "", title: o.title || "", category: o.category || "",
+        tags: Array.isArray(o.tags) ? o.tags : [],
+        author: o.author || "", date: o.date || "",
+        fields: Array.isArray(o.fields) ? o.fields : [], body: o.body || ""
+      };
+    } catch (e) {
+      return { id: "", title: "", category: "", tags: [], author: "", fields: [], body: "" };
+    }
+  }
+
+  function splitTags(s) {
+    return String(s || "").split(/[,，;；\s]+/).map(function (t) { return t.trim(); }).filter(Boolean);
+  }
+
+  function parseFrontMatter(text) {
+    var m = String(text).match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+    if (!m) return { meta: {}, body: text };
+    var meta = {};
+    m[1].split("\n").forEach(function (line) {
+      var i = line.indexOf(":");
+      if (i > 0) meta[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+    });
+    return { meta: meta, body: m[2] };
+  }
+
+  function buildFrontMatter(meta) {
+    return "---\n" + Object.keys(meta).map(function (k) { return k + ": " + meta[k]; }).join("\n") + "\n---\n\n";
+  }
+
+  function parseDoc(text) {
+    var fm = parseFrontMatter(text);
+    var m = fm.meta;
+    return {
+      id: m.id || "", title: m.title || "", category: m.category || "",
+      tags: m.tags ? String(m.tags).split(/[,，]/).map(function (t) { return t.trim(); }).filter(Boolean) : [],
+      author: m.author || "", date: m.date || "",
+      body: fm.body
+    };
+  }
+
+  function resetDocForm() {
+    $("#d-title").value = "";
+    $("#d-cat").value = CATS[0];
+    $("#d-tags").value = "";
+    $("#d-author").value = auth ? auth.display : "";
+    $("#d-content").value = "";
+  }
+
+  function collectDoc() {
+    return {
+      id: $("#d-id").value.trim(),
+      title: $("#d-title").value.trim(),
+      category: $("#d-cat").value,
+      tags: splitTags($("#d-tags").value),
+      author: $("#d-author").value.trim(),
+      date: editingDate || today(),
+      body: $("#d-content").value
+    };
+  }
+
+  function fillDocForm(doc) {
+    $("#d-id").value = doc.id || "";
+    $("#d-title").value = doc.title || "";
+    $("#d-cat").value = CATS.indexOf(doc.category) >= 0 ? doc.category : "其他";
+    $("#d-tags").value = (doc.tags || []).join(", ");
+    $("#d-author").value = doc.author || "";
+    $("#d-content").value = doc.body || "";
+  }
+
+  /* ---------------- ID 生成 ---------------- */
+
+  function suggestId(cat, items) {
+    var prefix = CAT_PREFIX[cat] || "GL-OTH";
+    var max = 0;
+    (items || []).forEach(function (f) {
+      var m = f.name.match(/^GL-(\w+)-(\d+)/);
+      if (m && "GL-" + m[1] === prefix) max = Math.max(max, parseInt(m[2], 10));
+    });
+    return prefix + "-" + String(max + 1).padStart(3, "0");
+  }
+
+  function suggestDocId(items) {
+    var max = 0;
+    (items || []).forEach(function (f) {
+      var m = f.name.match(/^GL-DOC-(\d+)/);
+      if (m) max = Math.max(max, parseInt(m[1], 10));
+    });
+    return "GL-DOC-" + String(max + 1).padStart(3, "0");
+  }
+
+  /* ---------------- 预览 ---------------- */
+
+  function renderCardHTML(card) {
+    var tags = (card.tags || []).map(function (t) { return "#" + esc(t); }).join(" ");
+    var h =
+      '<div class="pv-card">' +
+      '<div class="pv-card-head"><span class="pv-id">' + esc(card.id || "?") + "</span>" +
+      '<span class="pv-cat">' + esc(card.category || "其他") + "</span></div>" +
+      '<div class="pv-title">' + esc(card.title || "(未命名)") + "</div>" +
+      '<div class="pv-meta">作者: ' + esc(card.author || "佚名") + " · " + esc(card.date || "") + (tags ? " · " + tags : "") + "</div>";
+    (card.fields || []).forEach(function (f) {
+      if (!f || !f.k) return;
+      h += '<div class="pv-fields"><span class="pv-k">' + esc(f.k) + ": </span><span class=\"pv-v\">" + esc(f.v) + "</span></div>";
+    });
+    if (card.body && card.body.trim()) h += '<div class="md-body">' + mdRender(card.body) + "</div>";
+    h += "</div>";
+    return h;
+  }
+
+  function renderDocHTML(doc) {
+    var tags = (doc.tags || []).map(function (t) { return "#" + esc(t); }).join(" ");
+    return (
+      '<div class="pv-card">' +
+      '<div class="pv-card-head"><span class="pv-id">' + esc(doc.id || "?") + "</span>" +
+      '<span class="pv-cat">' + esc(doc.category || "其他") + "</span></div>" +
+      '<div class="pv-title">' + esc(doc.title || "(未命名)") + "</div>" +
+      '<div class="pv-meta">作者: ' + esc(doc.author || "佚名") + " · " + esc(doc.date || "") + (tags ? " · " + tags : "") + "</div>" +
+      '<div class="md-body">' + mdRender(doc.body) + "</div>" +
+      "</div>"
+    );
+  }
+
+  function togglePreview() {
+    var panel = $("#preview-panel");
+    var isDoc = mode === "docs";
+    if (previewOn) {
+      previewOn = false;
+      panel.classList.add("hidden");
+      $("#form-" + (isDoc ? "doc" : "archive")).classList.remove("hidden");
+      $("#bar-refresh").textContent = "预览";
+      return;
+    }
+    var html = isDoc ? renderDocHTML(collectDoc()) : renderCardHTML(collectArchive());
+    panel.innerHTML = '<div class="pv-tip mono dim">—— 预览 ——</div>' + html;
+    panel.classList.remove("hidden");
+    $("#form-" + (isDoc ? "doc" : "archive")).classList.add("hidden");
+    $("#bar-refresh").textContent = "✎ 编辑";
+    previewOn = true;
+    window.scrollTo(0, 0);
+  }
+
+  /* ================= 保存 / 删除 / 备份 ================= */
+
+  function buildFileName() {
+    var id = window.GLPage.sanitize(mode === "archives" ? $("#f-id").value : $("#d-id").value);
+    return (id || "untitled") + (mode === "archives" ? ".json" : ".md");
+  }
+
+  function buildContent() {
+    if (mode === "archives") return JSON.stringify(collectArchive(), null, 2) + "\n";
+    var d = collectDoc();
+    var meta = {
+      id: d.id, title: d.title, category: d.category,
+      tags: (d.tags || []).join(", "), author: d.author, date: d.date
+    };
+    return buildFrontMatter(meta) + d.body.replace(/^\n+/, "");
+  }
+
+  function buildCommitMsg(action) {
+    var id = mode === "archives" ? $("#f-id").value.trim() : $("#d-id").value.trim();
+    var title = mode === "archives" ? $("#f-title").value.trim() : $("#d-title").value.trim();
+    return "feat(gl-universe): " + action + " " + (id || "untitled") + (title ? " · " + title : "") + " by " + (auth ? auth.u : "?");
+  }
+
+  /* 生成并提交独立页面 w/<slug>.html */
+  function publishPage(meta, contentHtml, isNew) {
+    var slug = slugOf(meta);
+    var path = wDir() + "/" + slug + ".html";
+    var html = window.GLPage.buildPageHTML(meta, contentHtml, { siteName: siteConfig.site.name });
+    var msg = "feat(gl-universe): 生成页面 " + slug + " by " + (auth ? auth.u : "?");
+    return putFile(path, html, null, msg).then(function () {
+      /* 标题改动时清理旧页面 */
+      if (!isNew && editingOldSlug && editingOldSlug !== slug) {
+        return listDir(wDir()).then(function (arr) {
+          var old = null;
+          if (Array.isArray(arr)) arr.forEach(function (f) {
+            if (f.name === editingOldSlug + ".html") old = f;
+          });
+          if (old) return delFile(old.path, old.sha, "chore(gl-universe): 页面改名 " + editingOldSlug + " → " + slug);
+        }).catch(function () { /* 忽略清理失败 */ });
+      }
+    });
+  }
+
+  /* w/index.html 为动态索引(windex.js 运行时从 GitHub API 拉取),
+     不再执行静态重建 - 避免覆盖丢失 CSP/版本参数与动态渲染 */
+  function rebuildIndex() {
+    return Promise.resolve([]);
+  }
+
+  function indexPageHTML(lis) {
+    return '<!DOCTYPE html>\n' +
+      '<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">\n' +
+      '<meta name="theme-color" content="#010402">\n' +
+      '<title>页面索引 · ' + esc(siteConfig.site.name) + "</title>\n" +
+      '<link rel="stylesheet" href="../css/style.css">\n' +
+      '<style>\n' +
+      ".ix{max-width:760px;margin:0 auto;padding:24px 14px;}\n" +
+      ".ix h1{font-size:18px;color:var(--fg-bright);margin-bottom:14px;}\n" +
+      ".ix ul{list-style:none;}\n" +
+      ".ix li{border-bottom:1px dotted var(--line-dim);padding:10px 2px;}\n" +
+      ".ix a{color:var(--fg-bright);font-size:15px;text-decoration:none;}\n" +
+      ".ix-meta{color:var(--fg-dim);font-size:12px;margin-left:8px;}\n" +
+      ".ix-foot{text-align:center;color:var(--fg-dim);font-size:12px;margin-top:20px;}\n" +
+      ".ix-foot a{color:var(--fg-bright);}\n" +
+      "</style>\n</head>\n<body>\n" +
+      '<div class="ix mono">\n' +
+      "<h1>$ ls 页面/</h1>\n" +
+      (lis ? "<ul>\n" + lis + "\n</ul>" : '<p class="ix-foot">暂无页面</p>') +
+      '<div class="ix-foot"><a href="../archive.html">← 档案库</a> · <a href="../index.html">R.O.R 终端</a></div>\n' +
+      "</div>\n</body>\n</html>";
+  }
+
+  function showSaveBanner(slug) {
+    var banner = $("#save-banner");
+    var url = "../" + pageURL(slug);
+    banner.innerHTML =
+      '<button type="button" class="close-x" aria-label="关闭">×</button>' +
+      "✓ 已保存并生成独立页面<br>" +
+      '<a href="' + url + '" target="_blank" rel="noopener">打开页面 ▸ ' + esc(pageURL(slug)) + "</a>" +
+      "<br><span class=\"dim\">完整网址: " + esc((GL.config && GL.config.siteUrl || "") + pageURL(slug)) + "</span>";
+    banner.classList.remove("hidden");
+  }
+
+  function doSave() {
+    if (!canWrite()) { toast("账号待审核，暂不能创作", true); return; }
+    var fname = buildFileName();
+    var path = currentDir() + "/" + fname;
+    var content = buildContent();
+    var isNew = !editing;
+    var meta = mode === "archives" ? collectArchive() : collectDoc();
+    var slug = slugOf(meta);
+    var msg = buildCommitMsg(isNew ? "新增档案" : "更新档案");
+
+    if (!meta.title) { toast("请先填写标题（用于生成页面网址）", true); return; }
+
+    /* 标题冲突检测: 新页面时避免覆盖他人页面 */
+    var slugCheck = isNew ? listDir(wDir()).catch(function () { return []; }) : Promise.resolve([]);
+    slugCheck.then(function (arr) {
+      var exists = Array.isArray(arr) && arr.some(function (f) { return f.type === "file" && f.name === slug + ".html"; });
+      if (exists) slug = uniqueSlug(slug, arr);
+      return putFile(path, content, editing ? editing.sha : null, msg);
+    }).then(function () {
+      editing = null;
+      editingOldSlug = null;
+      return publishPage(meta, mode === "archives" ? renderCardHTML(meta) : renderDocHTML(meta), isNew);
+    }).then(function () {
+      return rebuildIndex().catch(function () { /* 索引失败不阻塞 */ });
+    }).then(function () {
+      toast("已保存 ✓");
+      showSaveBanner(slug);
+      showView("list");
+      loadList(false);
+    }).catch(function (e) {
+      var m = e && e.message ? String(e.message) : String(e || "");
+      var hint = writeErrorHint(e);
+      if (hint) {
+        modal("保存失败", esc(m) + "<br>" + esc(hint), "知道了", null, false);
+        return;
+      }
+      toast("保存失败: " + m, true);
+    });
+  }
+
+  function uniqueSlug(base, files) {
+    var n = 2;
+    while (files.some(function (f) { return f.name === base + "-" + n + ".html"; })) n++;
+    return base + "-" + n;
+  }
+
+  function doDelete(it) {
+    var slug = it.name.replace(/\.(json|md)$/, "");
+    modal("确认删除", "确定要删除 <b>" + esc(it.name) + "</b> 及其独立页面吗？\n此操作将直接提交到 GitHub，无法撤销。", "删除", function () {
+      delFile(it.path, it.sha, "chore(gl-universe): 删除档案 " + it.name + " by " + (auth ? auth.u : "?")).then(function () {
+        return listDir(wDir()).catch(function () { return []; });
+      }).then(function (arr) {
+        var wp = null;
+        if (Array.isArray(arr)) arr.forEach(function (f) { if (f.name === slug + ".html") wp = f; });
+        if (wp) return delFile(wp.path, wp.sha, "chore(gl-universe): 删除页面 " + slug + ".html");
+      }).then(function () {
+        return rebuildIndex().catch(function () {});
+      }).then(function () {
+        toast("已删除");
+        return loadList(false);
+      }).catch(function (e) {
+        toast("删除失败: " + (e.message || e), true);
+      });
+    }, true);
+  }
+
+  function download(name, content) {
+    try {
+      var blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+      toast("已下载备份: " + name);
+    } catch (e) {
+      toast("下载失败: " + (e.message || e), true);
+    }
+  }
+
+  function backupCurrent() {
+    if (!editing) {
+      download(buildFileName(), buildContent());
+      return;
+    }
+    getFile(editing.path).then(function (data) {
+      download(editing.name, b64Decode(data.content || ""));
+    }).catch(function (e) {
+      toast("读取失败: " + (e.message || e), true);
+    });
+  }
+
+  /* ================= 管理后台 ================= */
+
+  function renderAdmin() {
+    renderPending();
+    renderUsers();
+    fillConfigForm();
+  }
+
+  function renderPending() {
+    var box = $("#admin-pending");
+    var pend = users.filter(function (x) { return x.role === "pending"; });
+    box.innerHTML = "";
+    $("#admin-pending-empty").classList.toggle("hidden", pend.length > 0);
+    pend.forEach(function (u2) {
+      var el = document.createElement("div");
+      el.className = "admin-user";
+      el.innerHTML =
+        '<div class="au-main"><span class="au-name">' + esc(u2.u) + "</span>" +
+        '<span class="au-role pending">待审核</span></div>' +
+        '<div class="au-meta">昵称: ' + esc(u2.display) + " · 注册于 " + esc(u2.joined) + "</div>" +
+        '<div class="au-ops">' +
+        '<button type="button" data-op="ok" data-u="' + esc(u2.u) + '" class="au-ok">批准</button>' +
+        '<button type="button" data-op="rej" data-u="' + esc(u2.u) + '" class="au-del">拒绝</button>' +
+        "</div>";
+      box.appendChild(el);
+    });
+  }
+
+  function renderUsers() {
+    var box = $("#admin-users");
+    box.innerHTML = "";
+    users.forEach(function (u2) {
+      if (u2.role === "pending") return;
+      var el = document.createElement("div");
+      el.className = "admin-user";
+      el.innerHTML =
+        '<div class="au-main"><span class="au-name">' + esc(u2.display || u2.u) + "</span>" +
+        '<span class="au-meta"> @' + esc(u2.u) + "</span>" +
+        '<span class="au-role ' + esc(u2.role) + '">' + esc(u2.role) + "</span></div>" +
+        '<div class="au-meta">' + esc(u2.bio || "") + " · 加入于 " + esc(u2.joined) + "</div>" +
+        '<div class="au-ops">' +
+        '<select data-op="role" data-u="' + esc(u2.u) + '">' +
+        '<option value="author"' + (u2.role === "author" ? " selected" : "") + ">作者</option>" +
+        '<option value="admin"' + (u2.role === "admin" ? " selected" : "") + ">站长</option>" +
+        "</select>" +
+        '<button type="button" data-op="pw" data-u="' + esc(u2.u) + '">重置密码</button>' +
+        '<button type="button" data-op="del" data-u="' + esc(u2.u) + '" class="au-del">删除</button>' +
+        "</div>";
+      box.appendChild(el);
+    });
+  }
+
+  function adminOp(e) {
+    var el = e.target.closest ? e.target.closest("[data-op]") : null;
+    if (!el) return;
+    var u2 = el.dataset.u;
+    var op = el.dataset.op;
+    if (op === "ok") {
+      updateUsers(function (arr) {
+        arr.forEach(function (x) { if (x.u === u2) x.role = "author"; });
+      }, "chore(gl-universe): 批准注册 " + u2 + " by " + auth.u).then(function () {
+        users.forEach(function (x) { if (x.u === u2) x.role = "author"; });
+        toast("已批准 " + u2);
+        renderAdmin();
+      }).catch(function (e2) { toast("操作失败: " + (e2.message || e2), true); });
+    } else if (op === "rej") {
+      modal("拒绝注册", "确定拒绝 <b>" + esc(u2) + "</b> 的注册申请并删除记录？", "拒绝", function () {
+        updateUsers(function (arr) {
+          for (var i = arr.length - 1; i >= 0; i--) if (arr[i].u === u2) arr.splice(i, 1);
+        }, "chore(gl-universe): 拒绝注册 " + u2 + " by " + auth.u).then(function () {
+          users = users.filter(function (x) { return x.u !== u2; });
+          toast("已拒绝");
+          renderAdmin();
+        }).catch(function (e2) { toast("操作失败: " + (e2.message || e2), true); });
+      }, true);
+    } else if (op === "role") {
+      var role = el.value;
+      updateUsers(function (arr) {
+        arr.forEach(function (x) { if (x.u === u2) x.role = role; });
+      }, "chore(gl-universe): 修改权限 " + u2 + " → " + role + " by " + auth.u).then(function () {
+        users.forEach(function (x) { if (x.u === u2) x.role = role; });
+        toast("已更新 " + u2);
+      }).catch(function (e2) { toast("操作失败: " + (e2.message || e2), true); });
+    } else if (op === "pw") {
+      modal("重置密码", "为 <b>" + esc(u2) + "</b> 设置新密码（至少 6 位）:", "重置", function (pw) {
+        if (!pw || pw.length < 6) { toast("密码至少 6 位", true); return; }
+        var salt = makeSalt();
+        updateUsers(function (arr) {
+          arr.forEach(function (x) { if (x.u === u2) { x.salt = salt; x.hash = hashPw(salt, pw); } });
+        }, "chore(gl-universe): 重置密码 " + u2 + " by " + auth.u).then(function () {
+          toast("密码已重置");
+        }).catch(function (e2) { toast("操作失败: " + (e2.message || e2), true); });
+      }, true, true);
+    } else if (op === "del") {
+      modal("删除用户", "确定删除用户 <b>" + esc(u2) + "</b>？其页面将保留（作者署名不变）。", "删除", function () {
+        updateUsers(function (arr) {
+          for (var i = arr.length - 1; i >= 0; i--) if (arr[i].u === u2) arr.splice(i, 1);
+        }, "chore(gl-universe): 删除用户 " + u2 + " by " + auth.u).then(function () {
+          users = users.filter(function (x) { return x.u !== u2; });
+          toast("已删除");
+          renderAdmin();
+        }).catch(function (e2) { toast("操作失败: " + (e2.message || e2), true); });
+      }, true);
+    }
+  }
+
+  /* ---------------- 系统配置 ---------------- */
+
+  function updatePassStatus() {
+    var el = $("#c-pass-status");
+    if (!el) return;
+    var p = getPass();
+    el.textContent = p ? "本机已缓存写作口令（" + p.length + " 个字符）· 其他设备要输入完全相同的口令" : "本机未缓存写作口令";
+  }
+
+  function fillConfigForm() {
+    $("#c-name").value = siteConfig.site.name;
+    $("#c-reg").checked = !!siteConfig.site.allowRegister;
+    $("#c-token").value = "";
+    $("#c-token").placeholder = siteConfig.tokenEnc ? "已加密保存（留空=不修改；填入新令牌=更换）" : "github_pat_... 或 ghp_...";
+    $("#c-pass").value = getPass() || "";
+    $("#c-key").value = siteConfig.setupKey;
+    $("#c-repo").value = cfg.repo;
+    $("#c-path").value = cfg.path;
+    updatePassStatus();
+  }
+
+  /* 把写入失败的原因翻译成可执行的下一步(尤其 Bad credentials = 令牌失效) */
+  function writeErrorHint(e) {
+    var m = e && e.message ? String(e.message) : String(e || "");
+    var st = e && e.status;
+    if (st === 401 || /Bad credentials|令牌无效/i.test(m)) {
+      return "\n> 写入令牌已失效（GitHub 返回 Bad credentials：令牌过期或被吊销）。\n> 修复：GitHub → Settings → Developer settings → Personal access tokens 生成新令牌（经典令牌勾选 repo + workflow；Fine-grained 勾选本站仓库 + Contents/Actions 读写）→ 到 管理后台 → 系统配置 粘贴到「写入令牌」栏、填写作口令 → 点【验证令牌与口令】→ 保存配置。";
+    }
+    if (st === 403 || /Resource not accessible|权限不足|not accessible/i.test(m)) {
+      return "\n> 令牌权限不足：需 Contents: Read and write 与 Actions: Read and write（经典令牌勾 repo + workflow）。";
+    }
+    if (/发布超时|Failed to fetch|network|timeout|超时/i.test(m)) {
+      return "\n> 网络问题：该设备连不上 api.github.com 或等不到工作流结果，换网络/代理后重试。";
+    }
+    if (/发布失败/.test(m)) {
+      return "\n> 工作流失败：去 GitHub Actions 看日志，常见原因是 GL_DEPLOY_TOKEN secret 未配置或已失效。";
+    }
+    return "";
+  }
+
+  function saveConfig() {
+    var res = $("#c-result");
+    siteConfig.site.name = $("#c-name").value.trim() || "GL 层群宇宙";
+    siteConfig.site.allowRegister = $("#c-reg").checked;
+    var newToken = $("#c-token").value.trim();    var pass = normPass($("#c-pass").value);
+    if (newToken && !pass) pass = normPass(getPass() || "");
+    if (newToken && !pass) {
+      res.className = "s-result err";
+      res.textContent = "> 请输入写作口令（用于加密令牌）。";
+      return;
+    }
+
+    /* 统一在此提交配置（口令处理完成后调用） */
+    var doWrite = function () {
+      siteConfig.setupKey = $("#c-key").value.trim();
+      cfg.repo = cleanStr($("#c-repo").value) || DEFAULTS.repo;
+      cfg.path = (cleanStr($("#c-path").value) || DEFAULTS.path).replace(/\/+$/, "");
+      saveMeta();
+      var configJson = JSON.stringify({
+        version: 1,
+        site: siteConfig.site,
+        setupKey: siteConfig.setupKey,
+        token: siteConfig.token,
+        tokenEnc: siteConfig.tokenEnc
+      }, null, 2);
+      putFile(cfg.path + "/" + CONFIG_FILE, configJson, null, "chore(gl-universe): 更新站点配置 by " + auth.u).then(function () {
+        res.className = "s-result ok";
+        res.textContent = "> 配置已保存并提交到 GitHub ✓";
+        toast("配置已保存");
+        updatePassStatus();
+      }).catch(function (e) {
+        var m = e && e.message ? String(e.message) : String(e || "");
+        res.className = "s-result err";
+        res.textContent = "> 保存失败: " + m + writeErrorHint(e);
+        toast("配置保存失败", true);
+      });
+    };
+
+    if (newToken) {
+      /* 换了新令牌: 直接用新口令加密 */
+      siteConfig.tokenEnc = encryptToken(newToken, pass);
+      siteConfig.token = "";
+      cfg.token = newToken;
+      setPass(pass);
+      doWrite();
+      return;
+    }
+
+    if (pass) {
+      /* 仅更新写作口令: 必须先能解开现有令牌, 否则静默不生效(曾导致作者拿到错误口令) */
+      var hit = tryUnlock(siteConfig.tokenEnc, pass);
+      if (hit) {
+        /* 栏内口令与当前令牌匹配: 原样重加密(结果不变, 无副作用) */
+        siteConfig.tokenEnc = encryptToken(hit.token, hit.pass);
+        cfg.token = hit.token;
+        setPass(hit.pass);
+        doWrite();
+        return;
+      }
+      if (cfg.token && isValidToken(cfg.token)) {
+        /* 本会话已解锁令牌: 用新口令重新加密 */
+        siteConfig.tokenEnc = encryptToken(cfg.token, pass);
+        setPass(pass);
+        doWrite();
+        return;
+      }
+      /* 会话未解锁且新口令解不开现有令牌: 必须索取当前口令 */
+      modal("当前写作口令", "修改写作口令需要用【当前】口令解锁令牌（与作者保存内容时使用的口令相同）。请输入当前口令：", "确定", function (old) {
+        var h0 = old ? tryUnlock(siteConfig.tokenEnc, old) : null;
+        if (!h0) {
+          res.className = "s-result err";
+          res.textContent = "> 当前口令不正确，未修改写作口令。若已忘记口令，请在 GitHub 重新生成令牌，再在「写入令牌」栏填入新令牌并连同新口令一起保存。";
+          return;
+        }
+        siteConfig.tokenEnc = encryptToken(h0.token, pass);
+        cfg.token = h0.token;
+        setPass(pass);
+        res.className = "s-result";
+        res.textContent = "> 写作口令已更新，正在提交配置 ...";
+        doWrite();
+      }, false, true, "text");
+      return;
+    }
+
+    /* 未动口令: 直接保存其余配置 */
+    doWrite();
+  }
+
+  /* 管理员自助诊断: 验证「写作口令 + 写入令牌」能否真正完成一次写入（空提交, 不改动任何文件） */
+  function verifyTokenAndPass() {
+    var res = $("#c-result");
+    var lines = [];
+    var aborted = false;
+    function show(kind) {
+      res.className = "s-result" + (kind === "err" ? " err" : kind === "ok" ? " ok" : "");
+      res.textContent = lines.join("\n");
+    }
+    function stop(msg, tips) {
+      lines.push("✗ " + msg);
+      if (tips) lines.push("→ " + tips);
+      show("err");
+      aborted = true;
+    }
+    var pass = normPass($("#c-pass").value);
+    var tok = $("#c-token").value.trim();
+    if (tok) {
+      lines.push("· 用输入框里的新令牌验证");
+    } else if (siteConfig.tokenEnc) {
+      var hit = tryUnlock(siteConfig.tokenEnc, pass);
+      if (!hit) {
+        stop("写作口令错误：本机输入的口令解不开云端加密令牌", "把站长本机能用的口令原样复制过来（半角、无首尾空格）；或直接填入新令牌再验证");
+        return;
+      }
+      tok = hit.token;
+      lines.push("✓ 写作口令正确（已解锁云端令牌）");
+    } else {
+      stop("站点还没有配置写入令牌", "请先填入 GitHub 令牌再验证");
+      return;
+    }
+    lines.push("… 正在检查令牌与仓库权限");
+    show();
+    var H = { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json" };
+    function authGet(url) { return safeFetch(url, { headers: H }); }
+
+    authGet("https://api.github.com/repos/" + cfg.repo).then(function (r) {
+      if (r.status === 401) { stop("令牌无效：GitHub 不认识这个令牌（过期 / 吊销 / 粘贴不完整）", "GitHub → Settings → Developer settings → Personal access tokens 重新生成，勾选 repo 与 workflow"); return null; }
+      if (r.status === 403) { stop("令牌无权访问仓库 " + cfg.repo + "（Resource not accessible）", "fine-grained 令牌要在 Repository access 里勾选 " + cfg.repo + "，并给 Contents、Actions 读写权限"); return null; }
+      if (!r.ok) { stop("无法访问仓库 " + cfg.repo + "（HTTP " + r.status + "）", "检查「仓库」栏是否填错"); return null; }
+      lines.push("✓ 令牌有效，可访问仓库 " + cfg.repo);
+      show();
+      return authGet("https://api.github.com/repos/" + cfg.repo + "/contents/" + encPath(cfg.path));
+    }).then(function (r) {
+      if (aborted || r === null) return null;
+      if (r.ok) lines.push("✓ 令牌可读取 content 目录（Contents 权限正常）");
+      else if (r.status === 404) lines.push("△ content 目录读取返回 404（目录还不存在时属正常）");
+      else { stop("令牌读不到 content 目录（HTTP " + r.status + "）", "令牌缺少 Contents 权限"); return null; }
+      lines.push("… 正在真实触发一次发布工作流（空提交，不会改动文件）");
+      show();
+      return dispatchPayload(tok, { files: [], dels: [], message: "chore(gl-universe): 写入令牌自检 by " + auth.u }).then(function () {
+        return waitForRun(90000);
+      });
+    }).then(function () {
+      if (aborted) return;
+      lines.push("✓ 发布工作流运行成功：令牌 → 工作流 → 提交 全链路可用");
+      lines.push("→ 勾选「显示明文」核对口令，再用【复制口令】发给作者");
+      show("ok");
+    }).catch(function (e) {
+      if (aborted || !e) return;
+      if (e.status === 401 || e.status === 403 || e.status === 404) {
+        stop("无法触发发布工作流（HTTP " + e.status + "）", "令牌缺少 Actions: Read and write，或 publish.yml 不在默认分支");
+      } else if (/发布超时/.test(e.message || "")) {
+        lines.push("△ 工作流 90 秒内未完成（网络慢或 GitHub 繁忙），稍后再点一次验证");
+        show();
+      } else {
+        stop(e.message || String(e));
+      }
+    });
+  }
+
+  function clearLocalCache() {
+    clearPass();
+    clearSession();
+    cfg.token = "";
+    if ($("#c-pass")) $("#c-pass").value = "";
+    if ($("#c-token")) $("#c-token").value = "";
+    updatePassStatus();
+    $("#c-result").className = "s-result ok";
+    $("#c-result").textContent = "> 已清除本机缓存的口令与登录状态。刷新页面后需重新登录，本设备需要重新输入写作口令。";
+    toast("本机缓存已清除");
+  }
+
+  /* ---------------- 我的资料 ---------------- */
+
+  function fillProfile() {
+    $("#p-u").value = auth.u;
+    $("#p-d").value = auth.display || "";
+    $("#p-bio").value = auth.bio || "";
+  }
+
+  function saveProfile() {
+    var display = $("#p-d").value.trim();
+    var bio = $("#p-bio").value.trim();
+    var res = $("#p-result");
+    if (!display) { res.className = "s-result err"; res.textContent = "> 昵称不能为空"; return; }
+    updateUsers(function (arr) {
+      arr.forEach(function (x) {
+        if (x.u === auth.u) { x.display = display; x.bio = bio; }
+      });
+    }, "chore(gl-universe): 更新资料 " + auth.u + " by " + auth.u).then(function () {
+      auth.display = display;
+      auth.bio = bio;
+      users.forEach(function (x) { if (x.u === auth.u) { x.display = display; x.bio = bio; } });
+      $("#user-chip").innerHTML = esc(display) + ' <span class="role">[' + esc(auth.role) + "]</span>";
+      res.className = "s-result ok";
+      res.textContent = "> 资料已更新 ✓";
+      toast("资料已更新");
+    }).catch(function (e) {
+      var m = e && e.message ? String(e.message) : String(e || "");
+      res.className = "s-result err";
+      res.textContent = "> 保存失败: " + m + writeErrorHint(e);
+    });
+  }
+
+  /* ================= 弹窗（支持输入） ================= */
+
+  var modalCb = null;
+  function modal(title, msgHtml, okLabel, onOk, danger, withInput, inputType) {
+    $("#modal-title").textContent = title;
+    $("#modal-msg").innerHTML = msgHtml;
+    $("#modal-ok").textContent = okLabel || "确认";
+    $("#modal-ok").className = "btn" + (danger ? " btn-danger" : " btn-primary");
+    var inp = $("#modal-input");
+    /* 写作口令用明文输入框: 能看清输入内容, 也能躲开浏览器把登录密码自动填进来 */
+    inp.type = inputType === "text" ? "text" : "password";
+    inp.spellcheck = false;
+    inp.setAttribute("autocapitalize", "off");
+    inp.placeholder = withInput ? (inputType === "text" ? "粘贴或输入写作口令" : "输入新密码") : "";
+    inp.classList.toggle("hidden", !withInput);
+    if (withInput) inp.value = "";
+    modalCb = onOk || null;
+    $("#modal").classList.remove("hidden");
+    if (withInput) setTimeout(function () { inp.focus(); }, 60);
+  }
+  function closeModal() {
+    $("#modal").classList.add("hidden");
+    modalCb = null;
+  }
+
+  /* ================= 事件绑定 ================= */
+
+  /* 登录/注册页签 */
+  function switchAuthTab(name) {
+    $$(".auth-tab").forEach(function (t) { t.classList.toggle("active", t.dataset.auth === name); });
+    $("#form-login").classList.toggle("hidden", name !== "login");
+    $("#form-register").classList.toggle("hidden", name !== "register");
+    clearAuthError();
+  }
+  $$(".auth-tab").forEach(function (tab) {
+    tab.addEventListener("click", function () { switchAuthTab(tab.dataset.auth); });
+  });
+
+  $("#form-login").addEventListener("submit", function (e) {
+    e.preventDefault();
+    doLogin($("#a-u").value.trim().toLowerCase(), $("#a-p").value);
+  });
+  $("#form-register").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var pw = $("#r-p").value;
+    if (pw !== $("#r-p2").value) { authError("两次输入的密码不一致"); return; }
+    doRegister($("#r-u").value.trim().toLowerCase(), $("#r-d").value.trim(), pw, $("#r-key").value.trim(), $("#r-pass").value);
+  });
+  $("#form-bootstrap").addEventListener("submit", function (e) {
+    e.preventDefault();
+    doBootstrap($("#b-key").value.trim(), $("#b-token").value.trim(), $("#b-u").value.trim().toLowerCase(), $("#b-d").value.trim(), $("#b-p").value);
+  });
+
+  /* 列表页签 */
+  $$(".tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      $$(".tab").forEach(function (t) { t.classList.remove("active"); });
+      tab.classList.add("active");
+      mode = tab.dataset.mode;
+      editing = null;
+      showView("list");
+      loadList(true);
+    });
+  });
+
+  /* 列表操作 */
+  $("#item-list").addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest("button[data-act]") : null;
+    if (!btn) return;
+    var li = btn.closest(".item");
+    var idx = Array.prototype.indexOf.call($("#item-list").children, li);
+    var it = listItems[idx];
+    if (!it) return;
+    var act = btn.dataset.act;
+    if (act === "edit") openEdit(it);
+    else if (act === "dl") {
+      getFile(it.path).then(function (data) {
+        download(it.name, b64Decode(data.content || ""));
+      }).catch(function (err) { toast("读取失败: " + (err.message || err), true); });
+    }
+    else if (act === "del") doDelete(it);
+  });
+
+  /* 底部栏 */
+  $("#bar-refresh").addEventListener("click", function () {
+    if (!$("#view-edit").classList.contains("hidden")) { togglePreview(); return; }
+    loadList(true);
+  });
+  $("#bar-new").addEventListener("click", function () {
+    if (!$("#view-edit").classList.contains("hidden")) { doSave(); return; }
+    if (!canWrite()) { toast("账号待审核，暂不能创作", true); return; }
+    openNew();
+  });
+
+  /* 编辑页头部 */
+  $("#btn-back").addEventListener("click", function () {
+    editing = null;
+    editingOldSlug = null;
+    previewOn = false;
+    $("#save-banner").classList.add("hidden");
+    showView("list");
+    loadList(false);
+  });
+  $("#btn-dl").addEventListener("click", backupCurrent);
+  $("#kv-add").addEventListener("click", function () { addKvRow("", ""); });
+
+  ["#f-cat", "#d-cat"].forEach(function (sel) {
+    $(sel).addEventListener("change", function () {
+      if (sel === "#f-cat") {
+        var idEl = $("#f-id");
+        if (!idEl.value.trim()) idEl.value = suggestId(this.value, listItems);
+      }
+    });
+  });
+
+  $("#save-banner").addEventListener("click", function (e) {
+    if (e.target.classList.contains("close-x")) this.classList.add("hidden");
+  });
+
+  /* 顶栏 */
+  $("#btn-admin").addEventListener("click", function () {
+    renderAdmin();
+    showView("admin");
+  });
+  $("#btn-admin-back").addEventListener("click", function () { showView("list"); loadList(false); });
+  $("#btn-logout").addEventListener("click", function () {
+    modal("退出登录", "确定退出当前账号？", "退出", logout, false);
+  });
+
+  /* 管理后台操作（事件委托） */
+  $("#view-admin").addEventListener("change", adminOp);
+  $("#view-admin").addEventListener("click", function (e) {
+    var el = e.target.closest ? e.target.closest("button[data-op]") : null;
+    if (el) adminOp(e);
+  });
+
+  $("#c-save").addEventListener("click", saveConfig);
+  $("#c-verify").addEventListener("click", verifyTokenAndPass);
+  $("#c-clear").addEventListener("click", clearLocalCache);
+  $("#c-show").addEventListener("change", function () {
+    var t = this.checked ? "text" : "password";
+    $("#c-token").type = t;
+    $("#c-pass").type = t;
+  });
+  $("#c-copy").addEventListener("click", function () {
+    var p = normPass($("#c-pass").value) || normPass(getPass() || "");
+    if (!p) { toast("本机没有缓存口令，请先在上方填写", true); return; }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(p).then(function () { toast("写作口令已复制 ✓"); }, function () { toast("复制失败，请手动选中复制", true); });
+      } else {
+        $("#c-pass").select();
+        toast("已选中，请按 Ctrl+C 复制");
+      }
+    } catch (e) { toast("复制失败，请手动选中复制", true); }
+  });
+  $("#c-reset").addEventListener("click", function () {
+    cfg = { repo: DEFAULTS.repo, path: DEFAULTS.path, token: siteConfig.token };
+    saveMeta();
+    fillConfigForm();
+    $("#c-result").className = "s-result ok";
+    $("#c-result").textContent = "> 已恢复默认仓库与路径（站点配置不变）。";
+  });
+
+  /* 资料 */
+  $("#btn-profile-back").addEventListener("click", function () { showView("list"); });
+  $("#p-save").addEventListener("click", saveProfile);
+  $("#p-logout").addEventListener("click", logout);
+  $("#user-chip").addEventListener("click", function () {
+    fillProfile();
+    $("#p-result").className = "s-result";
+    $("#p-result").textContent = "";
+    showView("profile");
+  });
+
+  /* 弹窗 */
+  $("#modal-cancel").addEventListener("click", closeModal);
+  $("#modal-ok").addEventListener("click", function () {
+    var cb = modalCb;
+    var inp = $("#modal-input");
+    var val = inp.classList.contains("hidden") ? null : inp.value;
+    closeModal();
+    if (cb) cb(val);
+  });
+  $("#modal").addEventListener("click", function (e) {
+    if (e.target === this) closeModal();
+  });
+  $("#modal-input").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") $("#modal-ok").click();
+  });
+
+  /* 软键盘 */
+  var isTouch = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
+  if (isTouch) {
+    document.addEventListener("focusin", function (e) {
+      var t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) document.body.classList.add("kb-open");
+    });
+    document.addEventListener("focusout", function (e) {
+      var t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) document.body.classList.remove("kb-open");
+    });
+  }
+
+  /* ================= 启动 ================= */
+
+  function renderAuthUI() {
+    var hasAdmin = users.some(function (x) { return x.role === "admin"; });
+    var st = $("#auth-status");
+    if (!hasAdmin) {
+      st.textContent = "> 站点尚未初始化：请使用下方「站长初始化」创建站长账号";
+      $("#bootstrap").classList.remove("hidden");
+    } else {
+      st.textContent = "> " + esc(siteConfig.site.name || "GL 层群宇宙") +
+        " · 注册: " + (siteConfig.site.allowRegister ? "开放(需审核)" : "关闭") +
+        " · 已有 " + users.filter(function (x) { return x.role === "admin" || x.role === "author"; }).length + " 位作者";
+      $("#bootstrap").classList.add("hidden");
+    }
+    switchAuthTab("login");
+  }
+
+  function boot() {
+    loadMeta();
+    loadConfig().then(function () {
+      return loadUsers();
+    }).then(function () {
+      /* 会话恢复 */
+      var sess = null;
+      try { sess = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) { sess = null; }
+      if (sess && sess.u) {
+        var user = findUser(sess.u);
+        if (user) {
+          setAuth(user);
+          return;
+        }
+      }
+      showView("auth");
+      renderAuthUI();
+    }).catch(function (e) {
+      var st = $("#auth-status");
+      st.textContent = "> 无法连接 GitHub: " + (e.message || e) + "\n> 请检查网络后刷新页面。";
+      showView("auth");
+      switchAuthTab("login");
+    });
+  }
+
+  /* 初始化分类下拉 */
+  var catSel = $("#f-cat");
+  var dcatSel = $("#d-cat");
+  CATS.forEach(function (c) {
+    catSel.insertAdjacentHTML("beforeend", '<option value="' + c + '">' + c + "</option>");
+    dcatSel.insertAdjacentHTML("beforeend", '<option value="' + c + '">' + c + "</option>");
+  });
+
+  boot();
+})();

@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#010402">
-<title>页面跳转 · GL 层群宇宙</title>
+<title>页面不存在 · GL 层群宇宙</title>
 <style>
   html, body { margin: 0; padding: 0; min-height: 100%; background: #010402; color: #98a0b3;
     font: 14px/1.9 'PingFang SC','Microsoft YaHei',sans-serif; }
-  .box { max-width: 560px; margin: 0 auto; padding: 18vh 22px 40px; text-align: center; }
+  .box { max-width: 560px; margin: 0 auto; padding: 16vh 22px 40px; text-align: center; }
   .mono { font-family: 'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace; }
   h1 { font-size: 17px; color: #e8eef8; font-weight: 600; margin: 0 0 10px; letter-spacing: .02em; }
   .dim { color: #6f7a90; font-size: 13px; }
@@ -22,24 +22,30 @@
 </head>
 <body>
 <div class="box">
-  <div class="mono dim">$ cd /gerenzhuye/gl-universe/</div>
-  <h1>这个地址不在 gl-backroom.cn 上</h1>
-  <div class="dim">GL 层群宇宙的正式站点在 <b>sh.vvplan.cn</b>；<br>gl-backroom.cn 只是外层入口。正在为你跳转…</div>
-  <a id="go" class="btn primary" href="https://sh.vvplan.cn/gerenzhuye/gl-universe/">进入 GL 层群宇宙 →</a>
-  <a class="btn" href="https://sh.vvplan.cn/gerenzhuye/gl-universe/editor/">创作端口</a>
+  <div class="mono dim">$ cat: 没有那个文件或目录</div>
+  <h1>这个地址不存在</h1>
+  <div class="dim" id="hint">已为你跳到正确位置…</div>
+  <a id="go" class="btn primary" href="/">进入 R.O.R 终端 →</a>
+  <a class="btn" href="/archive.html">档案库</a>
+  <a class="btn" href="/editor/">创作端口</a>
   <div class="path mono" id="p"></div>
 </div>
 <script>
 (function () {
   var p = location.pathname || "/";
-  document.getElementById("p").textContent = "请求路径: " + p;
+  var q = location.search || "";
   var target = "";
-  if (/^\/gerenzhuye(\/|$)/.test(p)) {
-    target = "https://sh.vvplan.cn" + p + (location.search || "");
-  }
+  /* 兼容搬迁前的老链接: /gerenzhuye/gl-universe/... 与 /gl-universe/... 都映射到根目录 */
+  var m = p.match(/^\/gerenzhuye\/gl-universe(\/.*)?$/i) || p.match(/^\/gl-universe(\/.*)?$/i);
+  if (m) target = (m[1] || "/") + q;
   if (target) {
     document.getElementById("go").setAttribute("href", target);
+    document.getElementById("hint").textContent = "正在跳转到新地址…";
+    document.getElementById("p").textContent = "即将前往: " + target;
     setTimeout(function () { location.replace(target); }, 400);
+  } else {
+    document.getElementById("hint").textContent = "链接可能已失效，请从下面的入口进入：";
+    document.getElementById("p").textContent = "请求路径: " + p;
   }
 })();
 </script>

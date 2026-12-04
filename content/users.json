@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "users": [
+    {
+      "u": "mrdb",
+      "salt": "jA6zD5vs8yfKwv9L",
+      "hash": "bce8dd999fa83c93f00c1ef8b4b1d61638d9ccd0f7e5c9a64a2aeac7f27a99c0",
+      "display": "mrdb",
+      "bio": "",
+      "role": "admin",
+      "joined": "2026-08-30"
+    },
+    {
+      "u": "yin",
+      "salt": "zRKcI6vAcJpJxo25",
+      "hash": "5da2f3509e60843bf27dab922e8532b1da8a84495d9bb152bbc6fc314cfcf78a",
+      "display": "妍",
+      "bio": "",
+      "role": "admin",
+      "joined": "2026-08-30"
+    },
+    {
+      "u": "severinesun",
+      "salt": "TgyV55nmGXnNqexp",
+      "hash": "d8d5c3553b0a0f4e0a5a7610e71505adf415ca86b36e14976c76269546d419b3",
+      "display": "severinesun",
+      "bio": "",
+      "role": "author",
+      "joined": "2026-08-30"
+    }
+  ]
+}
