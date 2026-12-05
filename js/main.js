@@ -214,7 +214,74 @@
   /* ================= 4. 命令引擎 ================= */
   var cmdHistory = [];
   var hIdx = -1;
-  var COMPLETIONS = ["help", "ls", "cat", "open", "neiai", "matrix", "door", "shuijing", "tathata", "date", "echo", "sudo", "rm", "ping", "whoami", "clear", "history", "sound", "exit", "version"];
+  var COMPLETIONS = ["help", "ls", "cat", "open", "neiai", "matrix", "door", "shuijing", "tathata", "date", "echo", "sudo", "rm", "ping", "whoami", "clear", "history", "sound", "exit", "version", "menu"];
+
+  /* ---------------- 指令菜单 ---------------- */
+  var MENU_CMDS = [
+    { c: "ls",         d: "列出全部档案章节" },
+    { c: "cat 1",      d: "跳到指定章节（0–9，可写标题）" },
+    { c: "neiai 问题", d: "向 Neiai 提问（GL 全域 AI）" },
+    { c: "door",       d: "查询「门」的当前状态" },
+    { c: "matrix",     d: "开关业力场可视化" },
+    { c: "shuijing",   d: "调阅静水档案与图腾" },
+    { c: "tathata",    d: "真如 · 遮诠推演" },
+    { c: "ping",       d: "探测与 Neiai 的链路延迟" },
+    { c: "history",    d: "查看本次命令历史" },
+    { c: "sound",      d: "切换终端音效开关" },
+    { c: "date",       d: "显示系统日期时间" },
+    { c: "whoami",     d: "当前身份与访问权限" },
+    { c: "version",    d: "终端版本信息" },
+    { c: "clear",      d: "清空控制台（Ctrl+L）" },
+    { c: "reboot",     d: "重启终端" }
+  ];
+  var menuOpen = false, menuIdx = 0;
+
+  function renderMenu() {
+    var list = $("#menu-list");
+    if (!list || list.childElementCount) return;
+    MENU_CMDS.forEach(function (m, i) {
+      var li = document.createElement("li");
+      li.className = "menu-item" + (i === 0 ? " active" : "");
+      li.setAttribute("role", "menuitem");
+      li.dataset.idx = String(i);
+      li.innerHTML = '<span class="mk">▸</span><span class="mn">' + esc(m.c) + '</span><span class="md">' + esc(m.d) + '</span>';
+      li.addEventListener("click", function () { execMenu(i); });
+      list.appendChild(li);
+    });
+  }
+  function setMenuIdx(i) {
+    var items = $$("#menu-list .menu-item");
+    if (!items.length) return;
+    menuIdx = (i + items.length) % items.length;
+    items.forEach(function (el, k) { el.classList.toggle("active", k === menuIdx); });
+    var act = items[menuIdx];
+    if (act && act.scrollIntoView) act.scrollIntoView({ block: "nearest" });
+  }
+  function openMenu() {
+    renderMenu();
+    var el = $("#cmdmenu");
+    if (!el) return;
+    el.classList.remove("hidden");
+    menuOpen = true;
+    setMenuIdx(menuIdx);
+    var b = $("#cmdmenu-btn");
+    if (b) b.setAttribute("aria-expanded", "true");
+    beep(720, 0.03);
+  }
+  function closeMenu() {
+    var el = $("#cmdmenu");
+    if (el) el.classList.add("hidden");
+    menuOpen = false;
+    var b = $("#cmdmenu-btn");
+    if (b) b.setAttribute("aria-expanded", "false");
+  }
+  function toggleMenu() { menuOpen ? closeMenu() : openMenu(); }
+  function execMenu(i) {
+    var m = MENU_CMDS[i];
+    if (!m) return;
+    closeMenu();
+    runCmd(m.c);
+  }
 
   function jumpTo(n) {
     var target = document.getElementById(SECTIONS[n]);
@@ -234,22 +301,19 @@
   }).join("<br>");
 
   var HELP = [
-    '<span class="c-bright">可用命令:</span>',
-    "  ls / open &lt;编号&gt;  打开档案章节 (1-9, 0=概览)",
-    "  neiai &lt;问题&gt;      向 Neiai 提问 (GL 全域AI)",
-    "  door              查询「门」状态",
-    "  matrix            切换业力场可视化",
-    "  shuijing          查看静水档案",
-    "  tathata           真如 · 遮诠",
-    "  ping neiai        网络延迟测试",
-    "  date / echo       系统命令",
-    "  sudo / rm -rf /   危险操作(不建议)",
-    "  history           命令历史",
-    "  sound             音效开关",
-    "  clear             清空控制台",
-    "  whoami / exit     其他",
-    '<span class="c-dim">提示: ↑↓ 翻历史 · Tab 补全 · 按 / 快速聚焦</span>'
-  ].join("\n");
+    '<span class="c-bright">◈ 指令总览</span>',
+    '<div class="c-row"><span class="c-cmd">ls</span><span class="c-desc">列出全部档案章节（也可点 <b>档案</b> 目录）</span></div>',
+    '<div class="c-row"><span class="c-cmd">cat &lt;0-9&gt;</span><span class="c-desc">打开指定章节，0 = 概览</span></div>',
+    '<div class="c-row"><span class="c-cmd">neiai &lt;问题&gt;</span><span class="c-desc">向 Neiai 提问（GL 全域 AI）</span></div>',
+    '<div class="c-row"><span class="c-cmd">door</span><span class="c-desc">查询「门」的闭合状态</span></div>',
+    '<div class="c-row"><span class="c-cmd">matrix</span><span class="c-desc">开关业力场可视化</span></div>',
+    '<div class="c-row"><span class="c-cmd">shuijing / tathata</span><span class="c-desc">静水档案 · 真如遮诠</span></div>',
+    '<div class="c-row"><span class="c-cmd">ping · date · echo</span><span class="c-desc">链路与系统命令</span></div>',
+    '<div class="c-row"><span class="c-cmd">whoami · history · sound</span><span class="c-desc">身份 / 历史 / 音效</span></div>',
+    '<div class="c-row"><span class="c-cmd">sudo · rm -rf /</span><span class="c-desc"><span class="c-red">危险操作（不建议）</span></span></div>',
+    '<div class="c-row"><span class="c-cmd">clear · reboot · exit</span><span class="c-desc">清屏 / 重启 / 退出（门未闭）</span></div>',
+    '<div class="c-hint">↑↓ 历史 · Tab 补全 · / 聚焦输入 · ⌘K 或点 ☰ 打开指令菜单 · ↵ 执行</div>'
+  ].join("");
 
   var NEIAI_ANSWERS = [
     "一切以「业」为基底。你想问的, 已在业力模态中被规定。",
@@ -367,6 +431,8 @@
     switch (c) {
       case "help": case "?": case "h":
         out(HELP, true); break;
+      case "menu": case "菜单":
+        openMenu(); break;
       case "ls": case "dir":
         out('<span class="c-dim">$ ls 档案/</span><br>' + LS_HTML, true); break;
       case "cat": case "open": case "go": {
@@ -421,7 +487,7 @@
         out("> 音效: " + (soundOn ? "<span class='c-bright'>ON</span>" : "<span class='c-dim'>OFF</span>"), true);
         if (soundOn) beep(880, 0.08); break;
       case "version": case "版本":
-        out("R.O.R 终端 v2.5.0 (build 20260818) · 打磨版 · guest", true); break;
+        out("R.O.R 终端 v3.1.0 (build 20261205b) · 档案终端 · guest · 指令菜单: ⌘K", true); break;
       case "reboot": case "restart":
         out("> 重启终端 ...", true);
         setTimeout(function () {
@@ -561,6 +627,13 @@
 
   if (cmdInput) {
     cmdInput.addEventListener("keydown", function (e) {
+      /* 菜单打开时接管方向键 */
+      if (menuOpen) {
+        if (e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey)) { e.preventDefault(); setMenuIdx(menuIdx - 1); return; }
+        if (e.key === "ArrowDown" || e.key === "Tab") { e.preventDefault(); setMenuIdx(menuIdx + 1); return; }
+        if (e.key === "Enter") { e.preventDefault(); execMenu(menuIdx); return; }
+        if (e.key === "Escape") { e.preventDefault(); closeMenu(); return; }
+      }
       if (e.key === "Enter") {
         runCmd(cmdInput.value);
         cmdInput.value = "";
@@ -597,12 +670,28 @@
       }
     });
 
-    // 全局按键: / 聚焦输入（门开启后）
+    // 全局按键: / 聚焦输入、⌘K 指令菜单、Esc 关闭
     document.addEventListener("keydown", function (e) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+        e.preventDefault();
+        toggleMenu();
+        return;
+      }
+      if (e.key === "Escape" && menuOpen) { closeMenu(); cmdInput.focus(); return; }
       if (e.key === "/" && document.activeElement !== cmdInput && doorScreen && doorScreen.classList.contains("hidden")) {
         e.preventDefault();
         cmdInput.focus();
       }
+    });
+
+    // 指令菜单按钮 + 点击外部关闭
+    var menuBtn = $("#cmdmenu-btn");
+    if (menuBtn) menuBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleMenu(); });
+    document.addEventListener("click", function (e) {
+      if (!menuOpen) return;
+      var t = e.target;
+      if (t.closest && (t.closest("#cmdmenu") || t.closest("#cmdmenu-btn"))) return;
+      closeMenu();
     });
 
     // 帮助按钮
@@ -748,7 +837,7 @@
   /* ================= 12. 初次访问提示 ================= */
   var FIRST_VISIT = [
     '<span class="c-bright">欢迎, 迷途者。</span> 这是 GL 层群档案终端。',
-    "输入 <span class='c-bright'>help</span> 查看全部命令 · <span class='c-bright'>matrix</span> 开启业力场可视化",
+    "输入 <span class='c-bright'>help</span> 查看指令 · <span class='c-bright'>☰</span> 或 <span class='c-bright'>⌘K</span> 打开指令菜单 · <span class='c-bright'>matrix</span> 开启业力场可视化",
     "试试: neiai 门 / cat 8 / tathata / sudo"
   ].join("<br>");
   if (params.get("enter") === "1") {

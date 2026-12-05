@@ -15,9 +15,9 @@
 <meta property="og:url" content="https://gl-backroom.cn/">
 <meta property="og:image" content="https://gl-backroom.cn/preview.png">
 <meta name="twitter:card" content="summary_large_image">
-<title>R.O.R 终端 · GL 层群宇宙设定档案 v3.0</title>
+<title>R.O.R 终端 · GL 层群宇宙设定档案 v3.1</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23010402'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%2335e07a' font-family='monospace'%3E%3E_%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=20261205a">
+<link rel="stylesheet" href="css/style.css?v=20261205b">
 </head>
 <body>
 
@@ -37,13 +37,13 @@
 <!-- ============ 侧边目录 ============ -->
 <header id="topbar">
   <button id="nav-toggle" type="button" aria-label="菜单">≡</button>
-  <span class="topbar-title">R.O.R 终端 v3.0.0</span>
+  <span class="topbar-title">R.O.R 终端 v3.1.0</span>
 </header>
 
 <aside id="sidebar" aria-label="档案目录">
   <div class="side-brand">
     <div class="side-logo">R.O.R<span class="cursor-blink">_</span></div>
-    <div class="side-sub">终端 v3.0.0 · guest</div>
+    <div class="side-sub">终端 v3.1.0 · guest</div>
   </div>
   <div class="side-ls mono">$ ls 档案/</div>
   <nav id="nav">
@@ -74,7 +74,7 @@
 | |  _ | |    
 | |_| || |___ 
  \____||_____|</pre>
-    <div class="hero-title mono">GL 层群宇宙设定档案 <span class="dim">v3.0.0</span></div>
+    <div class="hero-title mono">GL 层群宇宙设定档案 <span class="dim">v3.1.0</span></div>
     <div class="hero-sub mono">归档: R.O.R 中央信息库 / M.E.G. 外部分析组 (交叉引用)</div>
     <div class="hero-grade mono">档案等级 RESTRICTED · 归档编号 GL/CA-2026-01 · 副本 01/01</div>
 
@@ -540,17 +540,22 @@ IR 技术   : 「超图灵-图灵」接口——从超图灵层面的业力
   <footer id="footer">
     <div class="mono">— 文档结束 · EOF —</div>
     <p class="mono dim">R.O.R 中央信息库 / M.E.G. 外部分析组（交叉引用）</p>
-    <p class="mono dim">终端 v3.0.0 · 访问记录: ACTIVE · 数据复原之日, 门将再次关闭</p>
+    <p class="mono dim">终端 v3.1.0 · 访问记录: ACTIVE · 数据复原之日, 门将再次关闭</p>
   </footer>
 
 </main>
 
 <!-- ============ 底部终端（控制台 + 命令行） ============ -->
 <div id="cmdbar">
+  <div id="cmdmenu" class="hidden" role="menu" aria-label="指令菜单">
+    <div class="menu-head mono">◈ 指令菜单 <span class="hint">⌘K / Ctrl+K 开关 · ↑↓ 选择 · ⏎ 执行 · Esc 关闭</span></div>
+    <ul class="menu-list" id="menu-list"></ul>
+  </div>
   <div id="console" class="mono" aria-live="polite"></div>
   <div id="cmdline" class="mono">
     <span class="prompt">guest@ror:~$</span>
-    <input id="cmdinput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="终端命令输入" placeholder="输入 help 查看命令 · 按 / 快速聚焦">
+    <input id="cmdinput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="终端命令输入" placeholder="输入 help 或点 ☰ 打开指令菜单 · 按 / 快速聚焦">
+    <button id="cmdmenu-btn" type="button" title="指令菜单 (Ctrl+K)" aria-label="指令菜单" aria-expanded="false">☰</button>
     <button id="cmdhelp" type="button" title="帮助 (help)" aria-label="显示帮助">?</button>
     <span id="scrollpct" title="点击回顶部">[&nbsp;&nbsp;&nbsp;&nbsp;] 0%</span>
     <span class="cursor-blink">█</span>
@@ -559,6 +564,6 @@ IR 技术   : 「超图灵-图灵」接口——从超图灵层面的业力
 
 <button id="to-top" type="button" aria-label="返回顶部">[↑]</button>
 
-<script src="js/main.js?v=20261205a"></script>
+<script src="js/main.js?v=20261205b"></script>
 </body>
 </html>

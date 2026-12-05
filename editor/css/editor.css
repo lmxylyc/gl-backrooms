@@ -727,3 +727,22 @@ body { background: var(--bg); color: var(--fg); }
   .item-title { font-size: 14.5px; }
   .edit-title { font-size: 16px; }
 }
+/* ==========================================================
+   v3.1 字形细节（与主站同源）
+   ========================================================== */
+.set-head::before { content: "◈ "; opacity: 0.55; }
+.auth-brand::after {
+  content: " 终端";
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--fg-faint);
+  font-weight: 400;
+}
+.edit-head .edit-title::before { content: "◈ "; color: var(--jade); opacity: 0.5; font-size: 0.8em; }
+.item-title::before { content: "▸ "; color: var(--fg-faint); }
+.btn-row .btn::before { content: "❯ "; opacity: 0.5; }
+.bar-btn.primary::before { content: "+ "; opacity: 0.8; }
+@media (max-width: 640px) {
+  .auth-brand::after { display: none; }
+}

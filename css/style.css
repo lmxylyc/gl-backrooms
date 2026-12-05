@@ -679,3 +679,172 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   }
   .reveal { opacity: 1; transform: none; }
 }
+
+/* ==========================================================
+   v3.1 指令菜单 / 字形细节
+   ========================================================== */
+
+/* 极淡网格底纹（只作用于阅读区，营造档案纸质感） */
+#content::before {
+  content: "";
+  position: fixed;
+  left: var(--rail);
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(120, 214, 174, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 214, 174, 0.022) 1px, transparent 1px);
+  background-size: 56px 56px, 56px 56px;
+  -webkit-mask-image: radial-gradient(120% 80% at 60% 0%, #000 30%, transparent 85%);
+  mask-image: radial-gradient(120% 80% at 60% 0%, #000 30%, transparent 85%);
+}
+
+/* 章节标题：编号前的方框角标 + 右侧细线 */
+.sec-head { position: relative; }
+.sec-no::before { content: "◈ "; opacity: 0.55; }
+.sec-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  min-width: 24px;
+  background: linear-gradient(90deg, var(--line-dim), transparent);
+  align-self: center;
+}
+
+/* 导航：hover / active 时出现指示箭头 */
+.nav-link::after {
+  content: "▸";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+  font-size: 10px;
+  color: var(--jade);
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.nav-link:hover::after,
+.nav-link.active::after { opacity: 0.9; transform: translateY(-50%) translateX(0); }
+
+/* 命令提示行的箭头字形 */
+.cmd-line::before { content: "❯ "; }
+
+/* 提示行「警告」用三色菱形 */
+.warn::before { content: "◆ "; }
+
+/* 页脚收尾线 */
+#footer .mono { letter-spacing: 0.42em; }
+#footer::before {
+  content: "";
+  display: block;
+  width: 72px;
+  height: 1px;
+  margin: 0 auto 18px;
+  background: var(--line-dim);
+}
+
+/* ---------------- 指令菜单面板 ---------------- */
+#cmdmenu {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(100% + 10px);
+  max-width: 620px;
+  max-height: min(56vh, 420px);
+  overflow-y: auto;
+  background: rgba(8, 14, 17, 0.97);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--line-dim);
+  border-radius: 4px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  padding: 6px;
+  z-index: 2700;
+  scrollbar-width: thin;
+}
+#cmdmenu.hidden { display: none !important; }
+
+.menu-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 10px;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--jade);
+  border-bottom: 1px solid var(--line-soft);
+}
+.menu-head .hint { color: var(--fg-faint); letter-spacing: 0.04em; }
+
+.menu-list { list-style: none; }
+.menu-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 2px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.menu-item .mk { color: var(--fg-faint); font-size: 10px; flex: none; width: 10px; }
+.menu-item .mn {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--fg-bright);
+  flex: none;
+  min-width: 132px;
+}
+.menu-item .md { color: var(--fg-dim); font-size: 11.5px; }
+.menu-item:hover { background: rgba(120, 214, 174, 0.05); }
+.menu-item.active {
+  background: rgba(98, 216, 166, 0.10);
+  border-color: var(--line-dim);
+}
+.menu-item.active .mk { color: var(--jade); }
+.menu-item.active .mn { color: var(--jade); }
+
+/* 菜单按钮 */
+#cmdmenu-btn {
+  width: 30px; height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  color: var(--fg-dim);
+  font-family: var(--mono);
+  font-size: 13px;
+  cursor: pointer;
+}
+#cmdmenu-btn:hover { border-color: var(--jade); color: var(--jade); }
+#cmdmenu-btn[aria-expanded="true"] { border-color: var(--jade); color: var(--jade); background: rgba(98, 216, 166, 0.10); }
+
+/* 控制台里的表格行（help / ls 输出） */
+#console .c-row { display: flex; gap: 14px; align-items: baseline; padding: 1px 0; }
+#console .c-row .c-cmd {
+  flex: none;
+  min-width: 138px;
+  color: var(--jade);
+}
+#console .c-row .c-desc { color: var(--fg-dim); }
+#console .c-row .c-desc b { color: var(--fg-bright); font-weight: 400; }
+#console .c-hint { color: var(--fg-faint); font-size: 11px; margin-top: 6px; letter-spacing: 0.04em; }
+
+@media (max-width: 760px) {
+  #cmdmenu { left: 8px; right: 8px; max-height: 48vh; }
+  .menu-item { padding: 9px 8px; }
+  .menu-item .mn { min-width: 104px; font-size: 12px; }
+  .menu-item .md { font-size: 11px; }
+  .menu-head { font-size: 10px; }
+  .menu-head .hint { display: none; }
+  #content::before { left: 0; background-size: 40px 40px, 40px 40px; }
+  #console .c-row { gap: 8px; }
+  #console .c-row .c-cmd { min-width: 96px; font-size: 11.5px; }
+  #console .c-row .c-desc { font-size: 11px; }
+}
