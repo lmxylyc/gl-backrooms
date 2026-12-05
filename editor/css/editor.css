@@ -746,3 +746,19 @@ body { background: var(--bg); color: var(--fg); }
 @media (max-width: 640px) {
   .auth-brand::after { display: none; }
 }
+/* ===== v3.5 顶栏：返回主站 / 档案库 ===== */
+.tb-home {
+  color: var(--fg-dim);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  padding: 4px 8px;
+  border: 1px solid var(--hair);
+  border-radius: 2px;
+  flex: none;
+}
+.tb-home:hover { color: var(--jade); border-color: var(--line-dim); }
+@media (max-width: 420px) {
+  .tb-home { padding: 3px 6px; font-size: 11px; }
+  #topbar .tb-title { display: none; }
+}

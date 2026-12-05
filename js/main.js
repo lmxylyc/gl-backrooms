@@ -214,10 +214,11 @@
   /* ================= 4. 命令引擎 ================= */
   var cmdHistory = [];
   var hIdx = -1;
-  var COMPLETIONS = ["help", "ls", "cat", "open", "neiai", "matrix", "door", "shuijing", "tathata", "date", "echo", "sudo", "rm", "ping", "whoami", "clear", "history", "sound", "exit", "version", "menu"];
+  var COMPLETIONS = ["help", "ls", "cat", "open", "neiai", "matrix", "door", "shuijing", "tathata", "date", "echo", "sudo", "rm", "ping", "whoami", "clear", "history", "sound", "exit", "version", "menu", "search"];
 
   /* ---------------- 指令菜单 ---------------- */
   var MENU_CMDS = [
+    { c: "search ",    d: "搜索档案（标题 / 编号 / 标签 / 作者）" },
     { c: "ls",         d: "列出全部档案章节" },
     { c: "cat 1",      d: "跳到指定章节（0–9，可写标题）" },
     { c: "neiai 问题", d: "向 Neiai 提问（GL 全域 AI）" },
@@ -280,6 +281,12 @@
     var m = MENU_CMDS[i];
     if (!m) return;
     closeMenu();
+    /* 以空格结尾的条目（如 search ）= 只把命令填进输入框，等待用户补参数 */
+    if (/\s$/.test(m.c)) {
+      cmdInput.value = m.c;
+      cmdInput.focus();
+      return;
+    }
     runCmd(m.c);
   }
 
@@ -408,6 +415,77 @@
     ].join("<br>"), true);
   }
 
+  /* ---------------- 档案索引 / 站内搜索 ---------------- */
+  var ARCH_KEY = "gl_archive_index_v2";
+
+  function archiveEntriesFromFiles(names) {
+    return Promise.all(names.map(function (name) {
+      return fetch("content/archives/" + encodeURIComponent(name), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; });
+    })).then(function (list) {
+      return list.filter(Boolean).map(function (m) {
+        var slug = "";
+        try { slug = (window.GLPage && GLPage.slugOf) ? GLPage.slugOf(m) : ""; } catch (e) { slug = ""; }
+        return {
+          id: m.id || "",
+          title: m.title || "(未命名)",
+          category: m.category || "其他",
+          author: m.author || "佚名",
+          date: m.date || "",
+          tags: (m.tags || []).join(" "),
+          url: slug ? "w/" + slug + ".html" : "archive.html"
+        };
+      });
+    });
+  }
+
+  function loadArchiveIndex() {
+    try {
+      var c = JSON.parse(localStorage.getItem(ARCH_KEY) || "null");
+      if (c && c.t && Date.now() - c.t < 600000 && c.list && c.list.length) return Promise.resolve(c.list);
+    } catch (e) { /* 忽略 */ }
+    var REPO = (window.GL && GL.config && GL.config.repo) || "lmxylyc/gl-backrooms";
+    return fetch("https://api.github.com/repos/" + REPO + "/contents/content/archives", {
+      headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
+    }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (arr) {
+      var names = (arr || []).filter(function (f) { return f.type === "file" && /\.json$/.test(f.name); })
+        .map(function (f) { return f.name; });
+      return archiveEntriesFromFiles(names);
+    }).then(function (list) {
+      list.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+      try { localStorage.setItem(ARCH_KEY, JSON.stringify({ t: Date.now(), list: list })); } catch (e) { /* 忽略 */ }
+      return list;
+    });
+  }
+
+  function searchArchives(q) {
+    var key = String(q || "").trim().toLowerCase();
+    if (!key) return Promise.resolve([]);
+    return loadArchiveIndex().then(function (list) {
+      return list.filter(function (m) {
+        return (m.id + " " + m.title + " " + m.category + " " + m.tags + " " + m.author).toLowerCase().indexOf(key) >= 0;
+      });
+    });
+  }
+
+  function printSearchHits(q, hits) {
+    if (!hits || !hits.length) return false;
+    var html = '<span class="c-dim">搜索「' + esc(q) + '」· ' + hits.length + ' 条</span><br>';
+    html += hits.slice(0, 10).map(function (m) {
+      return '▸ <a class="c-link" href="' + m.url + '">[' + esc(m.id) + '] ' + esc(m.title) + '</a>' +
+        ' <span class="c-dim">' + esc(m.category) + ' · ' + esc(m.date) + '</span>';
+    }).join("<br>");
+    if (hits.length > 10) {
+      html += '<br><span class="c-dim">…还有 ' + (hits.length - 10) + ' 条 — </span><a class="c-link" href="archive.html">去档案库继续搜</a>';
+    }
+    out(html, true);
+    return true;
+  }
+
   function runCmd(raw) {
     var cmd = raw.trim();
     if (!cmd) return;
@@ -433,6 +511,17 @@
         out(HELP, true); break;
       case "menu": case "菜单":
         openMenu(); break;
+      case "search": case "find": case "搜": {
+        var qs = String(arg || "").trim();
+        if (!qs) { out('<span class="c-dim">用法: search &lt;关键词&gt;（标题 / 编号 / 标签 / 作者）</span>', true); break; }
+        out('<span class="c-dim">搜索档案: ' + esc(qs) + ' ...</span>', true);
+        searchArchives(qs).then(function (hits) {
+          if (!printSearchHits(qs, hits)) out('<span class="c-dim">没有匹配的档案。</span>', true);
+        }).catch(function (e) {
+          out('<span class="c-red">搜索失败: ' + esc(e.message || e) + '</span>', true);
+        });
+        break;
+      }
       case "ls": case "dir":
         out('<span class="c-dim">$ ls 档案/</span><br>' + LS_HTML, true); break;
       case "cat": case "open": case "go": {
@@ -500,7 +589,20 @@
         break;
       default: {
         var hint = suggest(c);
-        out('<span class="c-red">command not found: ' + esc(c) + '</span>' + (hint ? ' — 你是不是想输入 <span class="c-bright">' + hint + '</span>?' : '  — 输入 help 查看可用命令'), true);
+        var notFound = '<span class="c-red">command not found: ' + esc(c) + '</span>' +
+          (hint ? ' — 你是不是想输入 <span class="c-bright">' + hint + '</span>?' : '  — 输入 help 查看可用命令，或直接输入关键词搜索档案');
+        /* 非命令词：先当站内搜索 */
+        if (c.length >= 2) {
+          out('<span class="c-dim">搜索档案: ' + esc(c) + ' ...</span>', true);
+          searchArchives(c).then(function (hits) {
+            if (!printSearchHits(c, hits)) { out(notFound, true); beep(200, 0.12, "sawtooth"); }
+          }).catch(function () {
+            out(notFound, true);
+            beep(200, 0.12, "sawtooth");
+          });
+          return;
+        }
+        out(notFound, true);
         beep(200, 0.12, "sawtooth");
       }
     }
