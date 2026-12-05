@@ -67,9 +67,9 @@ input, select, textarea {
   border: 1px solid var(--line);
   flex: none;
 }
-.dot.ok { background: var(--fg); box-shadow: 0 0 6px var(--fg); }
-.dot.warn { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
-.dot.err { background: var(--red); box-shadow: 0 0 6px var(--red); }
+.dot.ok { background: var(--fg); box-shadow: none; }
+.dot.warn { background: var(--amber); box-shadow: none; }
+.dot.err { background: var(--red); box-shadow: none; }
 .icon-btn {
   width: 44px; height: 44px;
   font-size: 18px;
@@ -77,6 +77,14 @@ input, select, textarea {
   border: none;
   cursor: pointer;
   flex: none;
+}
+
+/* 文字型图标按钮(替代 emoji 图标) */.icon-btn.icon-txt {
+  width: auto;
+  padding: 0 9px;
+  font-size: 12px;
+  font-family: var(--mono);
+  letter-spacing: 0.06em;
 }
 
 /* ---------------- 视图容器 ---------------- */
@@ -91,7 +99,7 @@ input, select, textarea {
 .tabs {
   display: flex;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 0;
   overflow: hidden;
   margin-bottom: 10px;
 }
@@ -113,7 +121,7 @@ input, select, textarea {
   border: 1px solid var(--red);
   color: var(--red);
   background: rgba(255, 93, 93, 0.06);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 12px;
   font-size: 13px;
   margin-bottom: 10px;
@@ -125,7 +133,7 @@ input, select, textarea {
 .item-list { list-style: none; }
 .item {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--bg-2);
   margin-bottom: 10px;
   padding: 10px 12px;
@@ -143,7 +151,7 @@ input, select, textarea {
   font-size: 14px;
   background: none;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   cursor: pointer;
 }
 .item-ops button.op-del { color: var(--red); border-color: rgba(255, 93, 93, 0.5); }
@@ -169,7 +177,7 @@ input, select, textarea {
   font-size: 14px;
   background: none;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   cursor: pointer;
   flex: none;
 }
@@ -189,7 +197,7 @@ input, select, textarea {
   min-height: 46px;
   background: var(--bg-2);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   padding: 10px 12px;
   outline: none;
 }
@@ -213,7 +221,7 @@ textarea.farea { resize: vertical; line-height: 1.7; }
   color: var(--red);
   background: none;
   border: 1px solid rgba(255, 93, 93, 0.5);
-  border-radius: 6px;
+  border-radius: 0;
   cursor: pointer;
 }
 
@@ -221,7 +229,7 @@ textarea.farea { resize: vertical; line-height: 1.7; }
   min-height: 46px;
   padding: 0 16px;
   font-size: 15px;
-  border-radius: 6px;
+  border-radius: 0;
   cursor: pointer;
   border: 1px solid var(--line);
   background: var(--bg-2);
@@ -251,7 +259,7 @@ textarea.farea { resize: vertical; line-height: 1.7; }
 .md-body code {
   background: var(--bg-2);
   border: 1px solid var(--line-dim);
-  border-radius: 4px;
+  border-radius: 0;
   padding: 1px 5px;
   font-size: 13px;
   color: var(--amber);
@@ -259,7 +267,7 @@ textarea.farea { resize: vertical; line-height: 1.7; }
 .md-body pre.md-code {
   background: var(--bg-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 12px;
   overflow-x: auto;
   margin: 0.6em 0;
@@ -293,14 +301,14 @@ textarea.farea { resize: vertical; line-height: 1.7; }
 /* 档案卡片预览 */
 .pv-card {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--bg-2);
   padding: 14px;
   margin-bottom: 12px;
 }
 .pv-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pv-id { font-size: 12px; color: var(--amber); border: 1px solid var(--line); border-radius: 4px; padding: 1px 8px; }
-.pv-cat { font-size: 12px; color: var(--bg); background: var(--fg); border-radius: 4px; padding: 1px 8px; }
+.pv-id { font-size: 12px; color: var(--amber); border: 1px solid var(--line); border-radius: 0; padding: 1px 8px; }
+.pv-cat { font-size: 12px; color: var(--bg); background: var(--fg); border-radius: 0; padding: 1px 8px; }
 .pv-title { font-size: 17px; color: var(--fg-bright); margin: 8px 0 4px; }
 .pv-meta { font-size: 12px; color: var(--fg-dim); margin-bottom: 10px; }
 .pv-fields { margin-bottom: 8px; }
@@ -315,7 +323,7 @@ textarea.farea { resize: vertical; line-height: 1.7; }
 .help-box {
   margin-top: 18px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 10px 12px;
   font-size: 13px;
 }
@@ -339,7 +347,7 @@ textarea.farea { resize: vertical; line-height: 1.7; }
   flex: 1;
   min-height: 48px;
   font-size: 16px;
-  border-radius: 8px;
+  border-radius: 0;
   border: 1px solid var(--line);
   background: var(--bg-2);
   cursor: pointer;
@@ -362,7 +370,7 @@ body.kb-open #toast { bottom: 20px; }
   color: var(--bg);
   font-size: 14px;
   padding: 10px 20px;
-  border-radius: 8px;
+  border-radius: 0;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
@@ -388,7 +396,7 @@ body.kb-open #toast { bottom: 20px; }
   width: min(420px, 92vw);
   background: var(--bg-2);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 0;
   padding: 18px;
 }
 .modal-title { font-size: 16px; color: var(--fg-bright); margin-bottom: 8px; }
@@ -410,7 +418,7 @@ body.kb-open #toast { bottom: 20px; }
   font-size: 12px;
   color: var(--fg-bright);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 2px;
   padding: 3px 10px;
   white-space: nowrap;
   max-width: 40vw;
@@ -433,7 +441,7 @@ body.kb-open #toast { bottom: 20px; }
 .auth-tabs {
   display: flex;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 0;
   overflow: hidden;
   margin-bottom: 16px;
 }
@@ -455,7 +463,7 @@ body.kb-open #toast { bottom: 20px; }
   border: 1px solid var(--red);
   color: var(--red);
   background: rgba(255, 93, 93, 0.06);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 10px 12px;
   font-size: 13px;
   white-space: pre-wrap;
@@ -467,7 +475,7 @@ body.kb-open #toast { bottom: 20px; }
   line-height: 1.9;
   margin-bottom: 14px;
   border: 1px dashed var(--amber);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 10px 12px;
 }
 
@@ -475,7 +483,7 @@ body.kb-open #toast { bottom: 20px; }
 .admin-list { display: flex; flex-direction: column; gap: 8px; }
 .admin-user {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--bg-2);
   padding: 10px 12px;
 }
@@ -483,7 +491,7 @@ body.kb-open #toast { bottom: 20px; }
 .au-name { color: var(--fg-bright); font-size: 14px; }
 .au-role {
   font-size: 11px;
-  border-radius: 4px;
+  border-radius: 0;
   padding: 1px 8px;
   color: var(--bg);
 }
@@ -499,7 +507,7 @@ body.kb-open #toast { bottom: 20px; }
   font-size: 13px;
   background: none;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   cursor: pointer;
 }
 .au-ops button:active { background: var(--line-dim); }
@@ -513,7 +521,7 @@ body.kb-open #toast { bottom: 20px; }
   background: var(--bg-2);
   color: var(--fg);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   padding: 0 8px;
 }
 
@@ -525,7 +533,7 @@ body.kb-open #toast { bottom: 20px; }
 .save-banner {
   border: 1px solid var(--fg);
   background: rgba(53, 224, 122, 0.07);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 10px 12px;
   font-size: 13px;
   line-height: 1.9;

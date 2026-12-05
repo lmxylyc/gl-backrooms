@@ -10,7 +10,7 @@
 <meta name="description" content="R.O.R 创作端口 · GL 层群宇宙协作编辑系统">
 <title>R.O.R 创作端口 · GL 协作编辑 v2.0.2</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23010402'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%2335e07a' font-family='monospace'%3E%3E_%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/editor.css?v=20260902a">
+<link rel="stylesheet" href="css/editor.css?v=20261204d">
 </head>
 <body>
 
@@ -18,16 +18,16 @@
 <header id="topbar" class="hidden">
   <span class="tb-title mono">R.O.R 创作端口<span class="dim"> v2.0</span></span>
   <span id="user-chip" class="user-chip mono"></span>
-  <button id="btn-admin" type="button" class="icon-btn hidden" aria-label="管理后台" title="管理后台">⚙</button>
-  <button id="btn-logout" type="button" class="icon-btn" aria-label="退出登录" title="退出登录">⏻</button>
+  <button id="btn-admin" type="button" class="icon-btn icon-txt hidden" aria-label="管理后台" title="管理后台">[设置]</button>
+  <button id="btn-logout" type="button" class="icon-btn icon-txt" aria-label="退出登录" title="退出登录">[退出]</button>
 </header>
 
 <!-- ============ 登录/注册视图 ============ -->
 <main id="view-auth" class="view">
   <div class="auth-box">
     <div class="auth-brand mono">R.O.R <span class="cursor-blink">_</span></div>
-    <div class="auth-sub mono dim">创作端口 · GL 层群宇宙协作编辑 · build 20261204c</div>
-    <div id="auth-status" class="auth-status mono dim">> 正在连接业力场 ...</div>
+    <div class="auth-sub mono dim">创作端口 · GL 层群宇宙协作编辑 · build 20261204d</div>
+    <div id="auth-status" class="auth-status mono dim">> 正在接入档案库 ...</div>
 
     <div class="auth-tabs mono">
       <button type="button" class="auth-tab active" data-auth="login">登录</button>
@@ -81,7 +81,7 @@
 
     <!-- 站长初始化 -->
     <div id="bootstrap" class="hidden">
-      <div class="auth-sub mono amber">⚠ 站点尚未创建站长账号</div>
+      <div class="auth-sub mono amber">[!] 站点尚未创建站长账号</div>
       <div class="bootstrap-note mono dim">作为仓库站长，请完成一次性初始化：设置设立密钥 + 填入 content 目录写入令牌 + 创建站长账号。之后一切管理都在后台完成。</div>
       <form id="form-bootstrap" class="form" novalidate>
         <div class="fgroup">
@@ -128,9 +128,9 @@
 <!-- ============ 编辑视图 ============ -->
 <main id="view-edit" class="view hidden">
   <div class="edit-head">
-    <button id="btn-back" type="button" class="head-btn mono">← 返回</button>
+    <button id="btn-back" type="button" class="head-btn mono">[←] 返回</button>
     <span id="edit-title" class="edit-title mono"></span>
-    <button id="btn-dl" type="button" class="head-btn mono" title="下载备份到本地">⬇ 备份</button>
+    <button id="btn-dl" type="button" class="head-btn mono" title="下载备份到本地">[↓] 备份</button>
   </div>
 
   <div id="save-banner" class="save-banner mono hidden"></div>
@@ -162,7 +162,7 @@
     <div class="fgroup">
       <label class="flabel mono">结构化字段（键值对，可增删）</label>
       <div id="kv-box"></div>
-      <button id="kv-add" type="button" class="btn btn-ghost mono">＋ 添加字段</button>
+      <button id="kv-add" type="button" class="btn btn-ghost mono">[+] 添加字段</button>
     </div>
 
     <div class="fgroup">
@@ -202,25 +202,25 @@
 
   <!-- 预览面板 -->
   <div id="preview-panel" class="preview-panel hidden">
-    <div class="pv-tip mono dim">—— 预览 ——</div>
+    <div class="pv-tip mono dim">[ 预览 ]</div>
   </div>
 </main>
 
 <!-- ============ 管理后台 ============ -->
 <main id="view-admin" class="view hidden">
   <div class="edit-head">
-    <button id="btn-admin-back" type="button" class="head-btn mono">← 返回</button>
+    <button id="btn-admin-back" type="button" class="head-btn mono">[←] 返回</button>
     <span class="edit-title mono">管理后台</span>
   </div>
 
-  <div class="set-head mono">· 待审核注册</div>
+  <div class="set-head mono">// 待审核注册</div>
   <div id="admin-pending" class="admin-list"></div>
   <div id="admin-pending-empty" class="empty mono">暂无待审核用户</div>
 
-  <div class="set-head mono" style="margin-top:20px">· 用户管理</div>
+  <div class="set-head mono" style="margin-top:20px">// 用户管理</div>
   <div id="admin-users" class="admin-list"></div>
 
-  <div class="set-head mono" style="margin-top:20px">· 系统配置</div>
+  <div class="set-head mono" style="margin-top:20px">// 系统配置</div>
   <div class="form">
     <div class="fgroup">
       <label class="flabel mono" for="c-name">站点名称</label>
@@ -270,7 +270,7 @@
 <!-- ============ 我的资料 ============ -->
 <main id="view-profile" class="view hidden">
   <div class="edit-head">
-    <button id="btn-profile-back" type="button" class="head-btn mono">← 返回</button>
+    <button id="btn-profile-back" type="button" class="head-btn mono">[←] 返回</button>
     <span class="edit-title mono">我的资料</span>
   </div>
   <div class="form">
@@ -296,8 +296,8 @@
 
 <!-- ============ 底部操作栏 ============ -->
 <footer id="actionbar" class="hidden">
-  <button id="bar-refresh" type="button" class="bar-btn mono">↻ 刷新</button>
-  <button id="bar-new" type="button" class="bar-btn primary mono">＋ 新建</button>
+  <button id="bar-refresh" type="button" class="bar-btn mono">[↻] 刷新</button>
+  <button id="bar-new" type="button" class="bar-btn primary mono">[+] 新建</button>
 </footer>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -315,10 +315,10 @@
   </div>
 </div>
 
-<script src="../js/config.js?v=20260902a"></script>
-<script src="../js/sha256.js?v=20260902a"></script>
-<script src="../js/md.js?v=20260902a"></script>
-<script src="../js/pagemaker.js?v=20260902a"></script>
-<script src="js/editor.js?v=20261204c"></script>
+<script src="../js/config.js?v=20261204d"></script>
+<script src="../js/sha256.js?v=20261204d"></script>
+<script src="../js/md.js?v=20261204d"></script>
+<script src="../js/pagemaker.js?v=20261204d"></script>
+<script src="js/editor.js?v=20261204d"></script>
 </body>
 </html>

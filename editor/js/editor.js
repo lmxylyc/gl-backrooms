@@ -589,7 +589,7 @@
     }, "chore(gl-universe): 注册账号 " + u + (isFounder ? " (站长)" : " (待审核)") + " by " + u).then(function () {
       users.push(newUser);
       if (isFounder) {
-        toast("站长账号已创建 ✓");
+        toast("站长账号已创建");
         setAuth(newUser);
       } else {
         toast("注册成功，等待站长审核");
@@ -651,7 +651,7 @@
       }, "chore(gl-universe): 创建站长账号 " + u + " by " + u);
     }).then(function () {
       users.push(founder);
-      toast("站点初始化完成 ✓");
+      toast("站点初始化完成");
       setAuth(founder);
     }).catch(function (e) {
       authError("初始化失败: " + (e.message || e) + "\n> 提示: 请确认令牌对 content/ 目录有读写权限。");
@@ -670,8 +670,8 @@
       $("#bar-refresh").textContent = "预览";
       $("#bar-new").textContent = "保存";
     } else {
-      $("#bar-refresh").textContent = "↻ 刷新";
-      $("#bar-new").textContent = "＋ 新建";
+      $("#bar-refresh").textContent = "[↻] 刷新";
+      $("#bar-new").textContent = "[+] 新建";
     }
     window.scrollTo(0, 0);
   }
@@ -1079,8 +1079,8 @@
     var url = "../" + pageURL(slug);
     banner.innerHTML =
       '<button type="button" class="close-x" aria-label="关闭">×</button>' +
-      "✓ 已保存并生成独立页面<br>" +
-      '<a href="' + url + '" target="_blank" rel="noopener">打开页面 ▸ ' + esc(pageURL(slug)) + "</a>" +
+      "[ok] 已保存并生成独立页面<br>" +
+      '<a href="' + url + '" target="_blank" rel="noopener">打开页面 → ' + esc(pageURL(slug)) + "</a>" +
       "<br><span class=\"dim\">完整网址: " + esc((GL.config && GL.config.siteUrl || "") + pageURL(slug)) + "</span>";
     banner.classList.remove("hidden");
   }
@@ -1110,7 +1110,7 @@
     }).then(function () {
       return rebuildIndex().catch(function () { /* 索引失败不阻塞 */ });
     }).then(function () {
-      toast("已保存 ✓");
+      toast("已保存");
       showSaveBanner(slug);
       showView("list");
       loadList(false);
@@ -1351,7 +1351,7 @@
       }, null, 2);
       putFile(cfg.path + "/" + CONFIG_FILE, configJson, null, "chore(gl-universe): 更新站点配置 by " + auth.u).then(function () {
         res.className = "s-result ok";
-        res.textContent = "> 配置已保存并提交到 GitHub ✓";
+        res.textContent = "> 配置已保存并提交到 GitHub";
         toast("配置已保存");
         updatePassStatus();
       }).catch(function (e) {
@@ -1422,7 +1422,7 @@
       res.textContent = lines.join("\n");
     }
     function stop(msg, tips) {
-      lines.push("✗ " + msg);
+      lines.push("[x] " + msg);
       if (tips) lines.push("→ " + tips);
       show("err");
       aborted = true;
@@ -1438,7 +1438,7 @@
         return;
       }
       tok = hit.token;
-      lines.push("✓ 写作口令正确（已解锁云端令牌）");
+      lines.push("[ok] 写作口令正确（已解锁云端令牌）");
     } else {
       stop("站点还没有配置写入令牌", "请先填入 GitHub 令牌再验证");
       return;
@@ -1452,12 +1452,12 @@
       if (r.status === 401) { stop("令牌无效：GitHub 不认识这个令牌（过期 / 吊销 / 粘贴不完整）", "GitHub → Settings → Developer settings → Personal access tokens 重新生成，勾选 repo 与 workflow"); return null; }
       if (r.status === 403) { stop("令牌无权访问仓库 " + cfg.repo + "（Resource not accessible）", "fine-grained 令牌要在 Repository access 里勾选 " + cfg.repo + "，并给 Contents、Actions 读写权限"); return null; }
       if (!r.ok) { stop("无法访问仓库 " + cfg.repo + "（HTTP " + r.status + "）", "检查「仓库」栏是否填错"); return null; }
-      lines.push("✓ 令牌有效，可访问仓库 " + cfg.repo);
+      lines.push("[ok] 令牌有效，可访问仓库 " + cfg.repo);
       show();
       return authGet("https://api.github.com/repos/" + cfg.repo + "/contents/" + encPath(cfg.path));
     }).then(function (r) {
       if (aborted || r === null) return null;
-      if (r.ok) lines.push("✓ 令牌可读取 content 目录（Contents 权限正常）");
+      if (r.ok) lines.push("[ok] 令牌可读取 content 目录（Contents 权限正常）");
       else if (r.status === 404) lines.push("△ content 目录读取返回 404（目录还不存在时属正常）");
       else { stop("令牌读不到 content 目录（HTTP " + r.status + "）", "令牌缺少 Contents 权限"); return null; }
       lines.push("… 正在真实触发一次发布工作流（空提交，不会改动文件）");
@@ -1467,7 +1467,7 @@
       });
     }).then(function () {
       if (aborted) return;
-      lines.push("✓ 发布工作流运行成功：令牌 → 工作流 → 提交 全链路可用");
+      lines.push("[ok] 发布工作流运行成功：令牌 → 工作流 → 提交 全链路可用");
       lines.push("→ 勾选「显示明文」核对口令，再用【复制口令】发给作者");
       show("ok");
     }).catch(function (e) {
@@ -1518,7 +1518,7 @@
       users.forEach(function (x) { if (x.u === auth.u) { x.display = display; x.bio = bio; } });
       $("#user-chip").innerHTML = esc(display) + ' <span class="role">[' + esc(auth.role) + "]</span>";
       res.className = "s-result ok";
-      res.textContent = "> 资料已更新 ✓";
+      res.textContent = "> 资料已更新";
       toast("资料已更新");
     }).catch(function (e) {
       var m = e && e.message ? String(e.message) : String(e || "");
@@ -1676,7 +1676,7 @@
     if (!p) { toast("本机没有缓存口令，请先在上方填写", true); return; }
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(p).then(function () { toast("写作口令已复制 ✓"); }, function () { toast("复制失败，请手动选中复制", true); });
+        navigator.clipboard.writeText(p).then(function () { toast("写作口令已复制"); }, function () { toast("复制失败，请手动选中复制", true); });
       } else {
         $("#c-pass").select();
         toast("已选中，请按 Ctrl+C 复制");
