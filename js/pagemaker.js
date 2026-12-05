@@ -57,50 +57,50 @@
       '<head>\n' +
       '<meta charset="UTF-8">\n' +
       '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">\n' +
-      '<meta name="theme-color" content="#010402">\n' +
+      '<meta name="theme-color" content="#05080a">\n' +
       '<meta name="description" content="' + esc(desc) + '">\n' +
       '<meta property="og:title" content="' + esc(title) + ' · ' + esc(siteName) + '">\n' +
       '<meta property="og:description" content="' + esc(desc) + '">\n' +
       '<meta property="og:type" content="article">\n' +
       '<title>' + esc(title) + " · " + esc(siteName) + "</title>\n" +
-      '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 32 32\'%3E%3Crect width=\'32\' height=\'32\' fill=\'%23010402\'/%3E%3Ctext x=\'16\' y=\'23\' font-size=\'18\' text-anchor=\'middle\' fill=\'%2335e07a\' font-family=\'monospace\'%3E%3E_%3C/text%3E%3C/svg%3E">\n' +
+      '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 32 32\'%3E%3Crect width=\'32\' height=\'32\' fill=\'%2305080a\'/%3E%3Ctext x=\'16\' y=\'23\' font-size=\'18\' text-anchor=\'middle\' fill=\'%2362d8a6\' font-family=\'monospace\'%3E%3E_%3C/text%3E%3C/svg%3E">\n' +
       '<link rel="stylesheet" href="../css/style.css">\n' +
       '<style>\n' +
       /* ---- 页面专属样式 ---- */
-      ".p-top{position:fixed;top:0;left:0;right:0;height:48px;z-index:2400;background:#000;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:.8rem;padding:0 .9rem;font-size:13px;}\n" +
+      ".p-top{position:fixed;top:0;left:0;right:0;height:calc(52px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);z-index:2400;background:rgba(5,8,10,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:.8rem;padding-left:.9rem;padding-right:.9rem;font-size:12.5px;}\n" +
       ".p-top a{color:var(--fg-bright);text-decoration:none;white-space:nowrap;}\n" +
       ".p-top .dim{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;}\n" +
-      ".p-main{max-width:760px;margin:0 auto;padding:64px 14px 24px;}\n" +
-      ".p-id{font-size:12px;color:var(--amber);border:1px solid var(--line);border-radius:4px;padding:1px 8px;}\n" +
-      ".p-cat{font-size:12px;color:var(--bg);background:var(--fg);border-radius:4px;padding:1px 8px;margin-left:6px;}\n" +
-      ".p-title{font-size:22px;color:var(--fg-bright);margin:10px 0 6px;line-height:1.4;}\n" +
+      ".p-main{max-width:820px;margin:0 auto;padding:calc(52px + 34px + env(safe-area-inset-top,0px)) clamp(16px,5vw,40px) 48px;}\n" +
+      ".p-id{font-size:10.5px;letter-spacing:.08em;color:var(--amber);border:1px solid rgba(230,182,120,.28);border-radius:2px;padding:0 6px;}\n" +
+      ".p-cat{font-size:10.5px;letter-spacing:.06em;color:#04120c;background:var(--jade);border-radius:2px;padding:0 6px;margin-left:6px;}\n" +
+      ".p-title{font-family:var(--serif);font-weight:600;font-size:clamp(21px,2.6vw,28px);color:var(--fg-bright);margin:12px 0 8px;line-height:1.35;}\n" +
       ".p-meta{font-size:12px;color:var(--fg-dim);margin-bottom:16px;word-break:break-all;}\n" +
       ".p-fields{margin-bottom:14px;}\n" +
       ".p-field{padding:4px 0;border-bottom:1px dotted var(--line-dim);word-break:break-word;}\n" +
       ".p-k{color:var(--fg-dim);}\n" +
       ".p-v{white-space:pre-wrap;}\n" +
-      ".p-body{font-size:14.5px;word-break:break-word;}\n" +
-      ".p-body h2,.p-body h3,.p-body h4{color:var(--fg-bright);margin:1em 0 .4em;line-height:1.4;}\n" +
+      ".p-body{font-size:clamp(13px,.5vw + 11.5px,14.5px);line-height:1.95;word-break:break-word;}\n" +
+      ".p-body h2,.p-body h3,.p-body h4{font-family:var(--serif);font-weight:600;color:var(--fg-bright);margin:1.2em 0 .5em;line-height:1.4;}\n" +
       ".p-body h2{font-size:19px;border-bottom:1px solid var(--line-dim);padding-bottom:6px;}\n" +
       ".p-body h3{font-size:17px;}\n" +
       ".p-body h4{font-size:15px;}\n" +
       ".p-body p{margin:.5em 0;}\n" +
       ".p-body strong{color:var(--fg-bright);}\n" +
       ".p-body em{color:var(--amber);font-style:normal;}\n" +
-      ".p-body code{background:var(--bg-2);border:1px solid var(--line-dim);border-radius:4px;padding:1px 5px;font-size:13px;color:var(--amber);}\n" +
-      ".p-body pre.md-code{background:var(--bg-2);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;margin:.6em 0;}\n" +
+      ".p-body code{background:var(--bg-2);border:1px solid var(--line-dim);border-radius:2px;padding:1px 5px;font-size:13px;color:var(--amber);}\n" +
+      ".p-body pre.md-code{background:#03060a;border:1px solid var(--line-soft);border-radius:3px;padding:12px;overflow-x:auto;margin:.6em 0;}\n" +
       ".p-body pre.md-code code{border:none;background:none;padding:0;color:var(--fg);}\n" +
       ".p-body blockquote{border-left:3px solid var(--fg-dim);padding:4px 12px;margin:.6em 0;color:var(--fg-dim);}\n" +
       ".p-body ul,.p-body ol{margin:.5em 0 .5em 1.4em;}\n" +
       ".p-body li{margin:.2em 0;}\n" +
       ".p-body hr{border:none;border-top:1px dashed var(--line);margin:1em 0;}\n" +
       ".p-body a{color:var(--fg-bright);text-decoration:underline;}\n" +
-      ".p-body img{max-width:100%;border-radius:8px;}\n" +
+      ".p-body img{max-width:100%;border-radius:3px;}\n" +
       ".md-table-wrap{overflow-x:auto;margin:.6em 0;}\n" +
       ".md-table{border-collapse:collapse;font-size:13px;min-width:100%;}\n" +
       ".md-table th,.md-table td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top;}\n" +
       ".md-table th{background:var(--bg-2);color:var(--fg-bright);white-space:nowrap;}\n" +
-      ".p-foot{max-width:760px;margin:0 auto;padding:8px 14px 30px;text-align:center;font-size:12px;color:var(--fg-dim);line-height:2;}\n" +
+      ".p-foot{max-width:820px;margin:0 auto;padding:8px clamp(16px,5vw,40px) 40px;text-align:center;font-size:11.5px;color:var(--fg-faint);line-height:2;border-top:1px solid var(--line-soft);}\n" +
       ".p-foot a{color:var(--fg-bright);}\n" +
       "</style>\n" +
       "</head>\n" +
