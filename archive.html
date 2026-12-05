@@ -10,7 +10,7 @@
 <meta name="description" content="GL 层群宇宙档案库 · 作者投稿内容汇总">
 <title>GL 档案库 · 作者投稿</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2305080a'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%2362d8a6' font-family='monospace'%3E%3E_%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=20261205c">
+<link rel="stylesheet" href="css/style.css?v=20261205e">
 <style>
 /* ===== 档案库 · 与主站同一套 v3.0 视觉 ===== */
 
@@ -331,13 +331,48 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .arc-id, .arc-cat { border-color: #999 !important; color: #333 !important; background: none !important; }
   a { color: #111 !important; }
 }
+
+/* ===== v3.4 顶栏导航（与主站一致的横向菜单） ===== */
+.arc-back { color: var(--fg-bright); }
+.arc-nav {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.arc-nav a {
+  padding: 6px 10px;
+  color: var(--fg-dim);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+.arc-nav a:hover { color: var(--fg-bright); background: rgba(120, 214, 174, 0.05); }
+.arc-nav a.active { color: var(--jade); }
+.arc-ver {
+  color: var(--fg-faint);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  margin-left: 10px;
+}
+@media (max-width: 860px) {
+  .arc-nav { display: none; }
+  .arc-ver { display: none; }
+}
 </style>
 </head>
 <body>
 
 <header class="arc-top mono">
-  <a href="index.html">[←] R.O.R 终端</a>
-  <span class="dim">// 档案库 · 作者投稿</span>
+  <a href="index.html" class="arc-back">[←] R.O.R 终端</a>
+  <nav class="arc-nav" aria-label="主菜单">
+    <a href="index.html#hero">概览</a>
+    <a href="index.html#ror">档案</a>
+    <a href="archive.html" class="active">图书馆</a>
+    <a href="index.html#latest">最新归档</a>
+    <a href="editor/index.html">创作端口</a>
+  </nav>
+  <span class="arc-ver">v3.4.0</span>
 </header>
 
 <main>
@@ -364,9 +399,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   <div class="dim">R.O.R 中央信息库 · 档案由作者通过创作端口提交</div>
 </footer>
 
-<script src="js/config.js?v=20261205a"></script>
-<script src="js/md.js?v=20261205a"></script>
-<script src="js/pagemaker.js?v=20261205a"></script>
-<script src="js/archive.js?v=20261205a"></script>
+<script src="js/config.js?v=20261205e"></script>
+<script src="js/md.js?v=20261205e"></script>
+<script src="js/pagemaker.js?v=20261205e"></script>
+<script src="js/archive.js?v=20261205e"></script>
 </body>
 </html>

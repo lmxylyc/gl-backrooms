@@ -69,7 +69,13 @@
       /* ---- 页面专属样式 ---- */
       ".p-top{position:fixed;top:0;left:0;right:0;height:calc(52px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);z-index:2400;background:rgba(5,8,10,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:.8rem;padding-left:.9rem;padding-right:.9rem;font-size:12.5px;}\n" +
       ".p-top a{color:var(--fg-bright);text-decoration:none;white-space:nowrap;}\n" +
-      ".p-top .dim{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;}\n" +
+      ".p-brand{letter-spacing:.18em;font-size:13px;}\n" +
+      ".p-brand i{color:var(--jade);font-style:normal;margin:0 6px;opacity:.65;}\n" +
+      ".p-nav{display:flex;gap:2px;margin-left:14px;flex:1;}\n" +
+      ".p-nav a{padding:6px 10px;color:var(--fg-dim);font-size:12px;border-radius:2px;}\n" +
+      ".p-nav a:hover{color:var(--fg-bright);background:rgba(120,214,174,.05);}\n" +
+      ".p-nav a.active{color:var(--jade);}\n" +
+      ".p-crumb{color:var(--fg-faint);font-size:11px;letter-spacing:.06em;white-space:nowrap;}\n" +
       ".p-main{max-width:820px;margin:0 auto;padding:calc(52px + 34px + env(safe-area-inset-top,0px)) clamp(16px,5vw,40px) 48px;}\n" +
       ".p-id{font-size:10.5px;letter-spacing:.08em;color:var(--amber);border:1px solid rgba(230,182,120,.28);border-radius:2px;padding:0 6px;}\n" +
       ".p-cat{font-size:10.5px;letter-spacing:.06em;color:#04120c;background:var(--jade);border-radius:2px;padding:0 6px;margin-left:6px;}\n" +
@@ -102,14 +108,19 @@
       ".md-table th{background:var(--bg-2);color:var(--fg-bright);white-space:nowrap;}\n" +
       ".p-foot{max-width:820px;margin:0 auto;padding:8px clamp(16px,5vw,40px) 40px;text-align:center;font-size:11.5px;color:var(--fg-faint);line-height:2;border-top:1px solid var(--line-soft);}\n" +
       ".p-foot a{color:var(--fg-bright);}\n" +
+      "@media(max-width:760px){.p-nav{display:none;}.p-crumb{display:none;}}\n" +
       "</style>\n" +
       "</head>\n" +
       "<body>\n" +
       '<header class="p-top mono">\n' +
-      '<a href="../index.html">◄ R.O.R 终端</a>\n' +
-      '<span class="dim">' + esc(cat) + "</span>\n" +
-      '<a href="../archive.html">档案库</a>\n' +
-      '<a href="../editor/index.html?page=' + encodeURIComponent(slug) + '">✎ 编辑</a>\n' +
+      '<a class="p-brand" href="../index.html">R.O.R<i>/</i>GL</a>\n' +
+      '<nav class="p-nav">\n' +
+      '<a href="../index.html#hero">概览</a>\n' +
+      '<a href="../index.html#ror">档案</a>\n' +
+      '<a href="../archive.html" class="active">图书馆</a>\n' +
+      '<a href="../editor/index.html?page=' + encodeURIComponent(slug) + '">编辑本页</a>\n' +
+      "</nav>\n" +
+      '<span class="p-crumb dim">' + esc(cat) + " / " + esc(id || "") + "</span>\n" +
       "</header>\n" +
       '<main class="p-main">\n' +
       '<div class="p-id mono">' + esc(id || "?") + "</div><span class=\"p-cat mono\">" + esc(cat) + "</span>\n" +
