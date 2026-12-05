@@ -140,7 +140,7 @@
       '<div>— EOF · ' + esc(siteName) + " 档案库 —</div>\n" +
       '<div><a href="../archive.html">← 返回档案库</a> · <a href="../index.html">R.O.R 终端</a></div>\n' +
       "</footer>\n" +
-      '<script src="../js/siblings.js?v=20261205g"></script>\n' +
+      '<script src="../js/siblings.js?v=20261205i"></script>\n' +
       "</body>\n" +
       "</html>";
   }

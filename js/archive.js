@@ -222,8 +222,8 @@
       h += '<div class="arc-fields"><span class="arc-k">' + esc(f.k) + ": </span><span class=\"arc-v\">" + esc(f.v) + "</span></div>";
     });
     if (m.body && m.body.trim()) h += '<div class="md-body">' + mdRender(m.body) + "</div>";
-    var slug = window.GLPage.slugOf(m);
-    h += '<div><a class="arc-open" href="' + window.GLPage.pageURL(slug) + '">打开独立页面 ▸</a></div>';
+    var eid = m.id || it.name.replace(/\.json$/i, "");
+    h += '<div><a class="arc-open" href="entry.html?id=' + encodeURIComponent(eid) + '">打开档案页 ▸</a></div>';
     h += "</div>";
     return h;
   }

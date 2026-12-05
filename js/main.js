@@ -447,7 +447,7 @@
           author: m.author || "佚名",
           date: m.date || "",
           tags: (m.tags || []).join(" "),
-          url: slug ? "w/" + slug + ".html" : "archive.html"
+          url: m.id ? "entry.html?id=" + encodeURIComponent(m.id) : "archive.html"
         };
       });
     });
@@ -758,7 +758,7 @@
       list.forEach(function (m) {
         var slug = "";
         try { slug = (window.GLPage && GLPage.slugOf) ? GLPage.slugOf(m) : ""; } catch (e) { slug = ""; }
-        var href = slug ? "w/" + slug + ".html" : "archive.html";
+        var href = m.id ? "entry.html?id=" + encodeURIComponent(m.id) : "archive.html";
         html += '<a class="latest-item" href="' + href + '">' +
           '<span class="latest-id">' + esc(m.id || "—") + '</span>' +
           '<span class="latest-cat">' + esc(m.category || "其他") + '</span>' +
