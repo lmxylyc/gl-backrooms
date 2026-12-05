@@ -10,7 +10,7 @@
 <meta name="description" content="GL 层群宇宙档案库 · 作者投稿内容汇总">
 <title>GL 档案库 · 作者投稿</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2305080a'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%2362d8a6' font-family='monospace'%3E%3E_%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=20261205a">
+<link rel="stylesheet" href="css/style.css?v=20261205c">
 <style>
 /* ===== 档案库 · 与主站同一套 v3.0 视觉 ===== */
 
@@ -321,6 +321,15 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .arc-id, .arc-cat { font-size: 10px; }
   .arc-meta { font-size: 10.5px; }
   .arc-arrow { display: none; }
+}
+@media print {
+  .arc-top, footer, .arc-tabs, #chips, #arc-search { display: none !important; }
+  body { background: #fff !important; color: #111 !important; }
+  main { padding: 0 !important; max-width: none !important; }
+  .arc-card { border-color: #ccc !important; background: #fff !important; break-inside: avoid; }
+  .arc-title, .md-body h2, .md-body h3 { color: #000 !important; }
+  .arc-id, .arc-cat { border-color: #999 !important; color: #333 !important; background: none !important; }
+  a { color: #111 !important; }
 }
 </style>
 </head>

@@ -763,6 +763,8 @@
       $("#edit-title").textContent = "新建长文档 · " + $("#d-id").value;
     }
     $("#preview-panel").classList.add("hidden");
+    updateCount();
+    restoreDraft();
   }
 
   function openEdit(it) {
@@ -792,6 +794,8 @@
         editingOldSlug = slugOf(doc);
         $("#edit-title").textContent = "编辑 · " + (doc.title || it.name);
       }
+      updateCount();
+      restoreDraft();
     }).catch(function (e) {
       toast("读取失败: " + (e.message || e), true);
       showView("list");
@@ -823,6 +827,104 @@
     if (v !== undefined && v !== null) va.value = v;
     row.querySelector(".kv-del").addEventListener("click", function () { row.remove(); });
     box.appendChild(row);
+  }
+
+  /* ---------------- 草稿自动保存 ---------------- */
+  var DRAFT_KEY = "gl_draft_v1";
+  var draftTimer = 0;
+  var draftDirty = false;
+
+  function draftId() {
+    var key = mode;
+    if (editing && editing.path) key += "|" + editing.path;
+    else {
+      var cur = (mode === "archives" ? $("#f-id").value : $("#d-id").value) || "";
+      key += "|" + cur.trim();
+    }
+    return key;
+  }
+  function readDrafts() {
+    try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}"); } catch (e) { return {}; }
+  }
+  function collectDraft() {
+    var d = { t: Date.now() };
+    if (mode === "archives") {
+      d.id = $("#f-id").value;
+      d.title = $("#f-title").value;
+      d.cat = $("#f-cat").value;
+      d.tags = $("#f-tags").value;
+      d.author = $("#f-author").value;
+      d.body = $("#f-body").value;
+      d.fields = $$("#kv-box .kv-row").map(function (row) {
+        return [row.querySelector(".kv-k").value, row.querySelector(".kv-v").value];
+      });
+    } else {
+      d.id = $("#d-id").value;
+      d.title = $("#d-title").value;
+      d.cat = $("#d-cat").value;
+      d.tags = $("#d-tags").value;
+      d.author = $("#d-author").value;
+      d.body = $("#d-content").value;
+    }
+    return d;
+  }
+  function saveDraftNow() {
+    try {
+      var all = readDrafts();
+      all[draftId()] = collectDraft();
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(all));
+    } catch (e) { /* 忽略 */ }
+  }
+  function scheduleDraft() {
+    draftDirty = true;
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveDraftNow, 700);
+  }
+  function clearCurrentDraft() {
+    try {
+      var all = readDrafts();
+      delete all[draftId()];
+      if (!Object.keys(all).length) localStorage.removeItem(DRAFT_KEY);
+      else localStorage.setItem(DRAFT_KEY, JSON.stringify(all));
+      draftDirty = false;
+    } catch (e) { /* 忽略 */ }
+  }
+  function restoreDraft() {
+    var d = null;
+    try { d = readDrafts()[draftId()]; } catch (e) { d = null; }
+    if (!d) return false;
+    var hasContent = !!(d.title || d.body || d.id || (d.fields && d.fields.some(function (f) { return f[0] || f[1]; })));
+    if (!hasContent) return false;
+    if (mode === "archives") {
+      $("#f-id").value = d.id || "";
+      $("#f-title").value = d.title || "";
+      if (d.cat) $("#f-cat").value = d.cat;
+      $("#f-tags").value = d.tags || "";
+      $("#f-author").value = d.author || "";
+      $("#f-body").value = d.body || "";
+      if (d.fields && d.fields.length) {
+        $("#kv-box").innerHTML = "";
+        d.fields.forEach(function (f) { addKvRow(f[0] || "", f[1] || ""); });
+      }
+    } else {
+      $("#d-id").value = d.id || "";
+      $("#d-title").value = d.title || "";
+      if (d.cat) $("#d-cat").value = d.cat;
+      $("#d-tags").value = d.tags || "";
+      $("#d-author").value = d.author || "";
+      $("#d-content").value = d.body || "";
+    }
+    updateCount();
+    toast("已恢复本机草稿（保存后自动清除）");
+    return true;
+  }
+  function updateCount() {
+    var ta = mode === "archives" ? $("#f-body") : $("#d-content");
+    var el = mode === "archives" ? $("#f-count") : $("#d-count");
+    if (!ta || !el) return;
+    var v = ta.value || "";
+    var lines = v ? v.split("\n").length : 0;
+    el.textContent = "正文 " + v.replace(/\s/g, "").length + " 字 · " + lines + " 行";
   }
 
   function collectArchive() {
@@ -1111,6 +1213,7 @@
       return rebuildIndex().catch(function () { /* 索引失败不阻塞 */ });
     }).then(function () {
       toast("已保存");
+      clearCurrentDraft();
       showSaveBanner(slug);
       showView("list");
       loadList(false);
@@ -1619,6 +1722,20 @@
     if (!$("#view-edit").classList.contains("hidden")) { doSave(); return; }
     if (!canWrite()) { toast("账号待审核，暂不能创作", true); return; }
     openNew();
+  });
+
+  /* 草稿自动保存 + 字数统计（表单任何输入都会触发） */
+  ["#form-archive", "#form-doc"].forEach(function (sel) {
+    var f = $(sel);
+    if (!f) return;
+    ["input", "change"].forEach(function (ev) {
+      f.addEventListener(ev, function () { updateCount(); scheduleDraft(); });
+    });
+  });
+  window.addEventListener("beforeunload", function (e) {
+    if (!draftDirty) return;
+    e.preventDefault();
+    e.returnValue = "";
   });
 
   /* 编辑页头部 */

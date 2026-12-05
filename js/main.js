@@ -10,8 +10,8 @@
   var $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
   var params = new URLSearchParams(window.location.search);
 
-  var SECTIONS = ["hero", "ror", "gl-door", "karma", "history", "tech", "shuijing", "relations", "theology", "glossary"];
-  var SEC_TITLES = ["概览", "组织档案 · R.O.R", "层群与「门」", "业体系", "历史沿革", "科技档案", "关键人物 · 静水", "对外关系", "计算神学", "术语速查"];
+  var SECTIONS = ["hero", "ror", "gl-door", "karma", "history", "tech", "shuijing", "relations", "theology", "glossary", "latest"];
+  var SEC_TITLES = ["概览", "组织档案 · R.O.R", "层群与「门」", "业体系", "历史沿革", "科技档案", "关键人物 · 静水", "对外关系", "计算神学", "术语速查", "最新归档"];
 
   /* ================= 声音 ================= */
   var soundOn = false;
@@ -423,8 +423,8 @@
 
     if (/^\d+$/.test(c)) {
       var n = parseInt(c, 10);
-      if (n >= 0 && n <= 9) out(jumpTo(n), true);
-      else out('<span class="c-red">档案编号超出范围: ' + n + ' (0-9)</span>', true);
+      if (n >= 0 && n < SECTIONS.length) out(jumpTo(n), true);
+      else out('<span class="c-red">档案编号超出范围: ' + n + ' (0-' + (SECTIONS.length - 1) + ')</span>', true);
       return;
     }
 
@@ -437,7 +437,7 @@
         out('<span class="c-dim">$ ls 档案/</span><br>' + LS_HTML, true); break;
       case "cat": case "open": case "go": {
         var m = parseInt(arg, 10);
-        if (/^\d+$/.test(arg) && m >= 0 && m <= 9) out(jumpTo(m), true);
+        if (/^\d+$/.test(arg) && m >= 0 && m < SECTIONS.length) out(jumpTo(m), true);
         else if (/^\d+$/.test(arg)) out('<span class="c-red">cat: 档案不存在: ' + arg + '</span>', true);
         else out('<span class="c-red">用法: cat &lt;编号 0-9&gt; (如: cat 8)</span>', true);
         break;
@@ -621,6 +621,66 @@
     setTimeout(stopMatrix, 2600);
   }
   window.addEventListener("resize", function () { if (matrixOn) resizeMatrix(); });
+
+  /* ================= 5b. 最新归档（首页动态区块） ================= */
+  function loadLatest() {
+    var box = $("#latest-box");
+    if (!box) return;
+    var CACHE_KEY = "gl_latest_v1";
+
+    function render(list) {
+      if (!list || !list.length) {
+        box.innerHTML = '<div class="dim mono">&gt; 档案库暂无归档 · <a class="cmd-link" href="archive.html">前往档案库</a></div>';
+        return;
+      }
+      var html = '<div class="latest-list">';
+      list.forEach(function (m) {
+        var slug = "";
+        try { slug = (window.GLPage && GLPage.slugOf) ? GLPage.slugOf(m) : ""; } catch (e) { slug = ""; }
+        var href = slug ? "w/" + slug + ".html" : "archive.html";
+        html += '<a class="latest-item" href="' + href + '">' +
+          '<span class="latest-id">' + esc(m.id || "—") + '</span>' +
+          '<span class="latest-cat">' + esc(m.category || "其他") + '</span>' +
+          '<span class="latest-title">' + esc(m.title || "(未命名)") + '</span>' +
+          '<span class="latest-meta">' + esc(m.author || "佚名") + ' · ' + esc(m.date || "") + '</span>' +
+          '<span class="latest-arrow">▸</span>' +
+          '</a>';
+      });
+      html += '</div>';
+      box.innerHTML = html;
+    }
+
+    try {
+      var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+      if (cached && cached.t && Date.now() - cached.t < 600000) { render(cached.list); return; }
+    } catch (e) { /* 忽略 */ }
+
+    var REPO = (window.GL && GL.config && GL.config.repo) || "lmxylyc/gl-backrooms";
+    fetch("https://api.github.com/repos/" + REPO + "/contents/content/archives", {
+      headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
+    }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (arr) {
+      if (!Array.isArray(arr)) throw new Error("bad");
+      var files = arr.filter(function (f) { return f.type === "file" && /\.json$/.test(f.name); });
+      files.sort(function (a, b) { return a.name < b.name ? 1 : -1; });
+      files = files.slice(0, 6);
+      return Promise.all(files.map(function (f) {
+        return fetch("content/archives/" + encodeURIComponent(f.name), { cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; });
+      }));
+    }).then(function (list) {
+      list = list.filter(Boolean).sort(function (a, b) {
+        return String(b.date || "").localeCompare(String(a.date || ""));
+      });
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), list: list })); } catch (e) { /* 忽略 */ }
+      render(list);
+    }).catch(function () {
+      box.innerHTML = '<div class="dim mono">&gt; 同步失败 · <a class="cmd-link" href="archive.html">直接打开档案库</a></div>';
+    });
+  }
 
   /* ================= 6. 命令输入交互 ================= */
   var cmdInput = $("#cmdinput");
@@ -868,4 +928,7 @@
       vv.addEventListener("scroll", syncCmdbar);
     }
   }
+
+  /* ================= 14. 最新归档 ================= */
+  setTimeout(loadLatest, 900);
 })();
