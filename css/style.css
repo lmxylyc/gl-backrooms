@@ -810,7 +810,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 
 /* 菜单按钮 */
 #cmdmenu-btn {
-  width: 30px; height: 30px;
+  width: 34px; height: 34px;
   flex: none;
   display: grid;
   place-items: center;
@@ -838,6 +838,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 
 @media (max-width: 760px) {
   #cmdmenu { left: 8px; right: 8px; max-height: 48vh; }
+  #cmdmenu-btn, #cmdhelp { width: 38px; height: 38px; }
   .menu-item { padding: 9px 8px; }
   .menu-item .mn { min-width: 104px; font-size: 12px; }
   .menu-item .md { font-size: 11px; }
