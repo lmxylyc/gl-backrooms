@@ -28,6 +28,7 @@
     tab: "all",
     q: "",
     cat: "",
+    author: "",
     items: [] // {type:'archives'|'docs', name, path, meta, body}
   };
 
@@ -231,6 +232,7 @@
     var items = state.items.filter(function (it) {
       if (state.tab !== "all" && it.type !== state.tab) return false;
       if (state.cat && it.meta.category !== state.cat) return false;
+      if (state.author && (it.meta.author || "佚名") !== state.author) return false;
       if (state.q) {
         var m = it.meta;
         var hay = [m.id, m.title, m.category, m.author, m.date, (m.tags || []).join(" "), (m.fields || []).map(function (f) { return f.k + f.v; }).join(" "), m.body].join(" ").toLowerCase();
@@ -270,17 +272,38 @@
     cats.sort();
     var box = $("#chips");
     box.innerHTML = "";
-    box.appendChild(chipEl("", "全部"));
-    cats.forEach(function (c) { box.appendChild(chipEl(c, c)); });
+    box.appendChild(chipEl("", "全部", "cat"));
+    cats.forEach(function (c) { box.appendChild(chipEl(c, c, "cat")); });
+
+    /* 作者筛选 */
+    var authors = [];
+    state.items.forEach(function (it) {
+      var a = it.meta.author || "佚名";
+      if (authors.indexOf(a) < 0) authors.push(a);
+    });
+    authors.sort();
+    var abox = $("#chips-author");
+    if (!abox) return;
+    abox.innerHTML = "";
+    if (authors.length <= 1) { abox.style.display = "none"; return; }
+    abox.style.display = "";
+    var lb = document.createElement("span");
+    lb.className = "chip-label mono";
+    lb.textContent = "作者";
+    abox.appendChild(lb);
+    abox.appendChild(chipEl("", "全部", "author"));
+    authors.forEach(function (a) { abox.appendChild(chipEl(a, a, "author")); });
   }
 
-  function chipEl(val, label) {
+  function chipEl(val, label, group) {
     var b = document.createElement("button");
     b.type = "button";
-    b.className = "chip mono" + (state.cat === val ? " active" : "");
+    var cur = group === "author" ? state.author : state.cat;
+    b.className = "chip mono" + (cur === val ? " active" : "");
     b.textContent = label;
     b.addEventListener("click", function () {
-      state.cat = state.cat === val ? "" : val;
+      if (group === "author") state.author = state.author === val ? "" : val;
+      else state.cat = state.cat === val ? "" : val;
       render();
     });
     return b;

@@ -1111,3 +1111,51 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   .banner-card.welcome { padding: 17px 16px; }
   .announceContainer { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
+/* ==========================================================
+   v3.6 矢量结构图（§ 8.4b）
+   ========================================================== */
+.diag-svg { width: 100%; height: auto; display: block; }
+.d-box {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.d-dashed { fill: none; stroke-dasharray: 4 4; opacity: 0.85; }
+.d-title {
+  fill: var(--fg-bright);
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.d-sub {
+  fill: var(--fg-dim);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+}
+.d-note {
+  fill: var(--jade);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  opacity: 0.82;
+}
+.d-side {
+  fill: var(--fg-faint);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+}
+.d-line {
+  stroke: var(--line);
+  stroke-width: 1;
+  color: var(--jade);
+}
+.d-dimline { opacity: 0.45; stroke-dasharray: 2 6; }
+
+@media print {
+  .d-box, .d-dashed { stroke: #999 !important; fill: #fff !important; }
+  .d-title { fill: #000 !important; }
+  .d-sub, .d-note, .d-side { fill: #444 !important; }
+  .d-line { stroke: #999 !important; }
+}
