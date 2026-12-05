@@ -214,11 +214,22 @@
   /* ================= 4. 命令引擎 ================= */
   var cmdHistory = [];
   var hIdx = -1;
-  var COMPLETIONS = ["help", "ls", "cat", "open", "neiai", "matrix", "door", "shuijing", "tathata", "date", "echo", "sudo", "rm", "ping", "whoami", "clear", "history", "sound", "exit", "version", "menu", "search"];
+  var COMPLETIONS = ["help", "ls", "cat", "open", "neiai", "matrix", "door", "shuijing", "tathata", "date", "echo", "sudo", "rm", "ping", "whoami", "clear", "history", "sound", "exit", "version", "menu", "search", "theme"];
+
+  /* ---------------- 双配色 ---------------- */
+  function applyTheme(t) {
+    var paper = t === "paper";
+    if (document.body) document.body.classList.toggle("theme-paper", paper);
+    try { localStorage.setItem("gl_theme", paper ? "paper" : "dark"); } catch (e) { /* 忽略 */ }
+  }
+  function currentTheme() {
+    return (document.body && document.body.classList.contains("theme-paper")) ? "paper" : "dark";
+  }
 
   /* ---------------- 指令菜单 ---------------- */
   var MENU_CMDS = [
     { c: "search ",    d: "搜索档案（标题 / 编号 / 标签 / 作者）" },
+    { c: "theme",      d: "切换配色：深墨 / 亮纸" },
     { c: "ls",         d: "列出全部档案章节" },
     { c: "cat 1",      d: "跳到指定章节（0–9，可写标题）" },
     { c: "neiai 问题", d: "向 Neiai 提问（GL 全域 AI）" },
@@ -309,6 +320,8 @@
 
   var HELP = [
     '<span class="c-bright">◈ 指令总览</span>',
+    '<div class="c-row"><span class="c-cmd">search &lt;关键词&gt;</span><span class="c-desc">站内搜索档案（直接输入关键词也行）</span></div>',
+    '<div class="c-row"><span class="c-cmd">theme</span><span class="c-desc">切换配色：深墨 / 亮纸</span></div>',
     '<div class="c-row"><span class="c-cmd">ls</span><span class="c-desc">列出全部档案章节（也可点 <b>档案</b> 目录）</span></div>',
     '<div class="c-row"><span class="c-cmd">cat &lt;0-9&gt;</span><span class="c-desc">打开指定章节，0 = 概览</span></div>',
     '<div class="c-row"><span class="c-cmd">neiai &lt;问题&gt;</span><span class="c-desc">向 Neiai 提问（GL 全域 AI）</span></div>',
@@ -511,6 +524,12 @@
         out(HELP, true); break;
       case "menu": case "菜单":
         openMenu(); break;
+      case "theme": case "配色": {
+        var nt = currentTheme() === "paper" ? "dark" : "paper";
+        applyTheme(nt);
+        out("> 配色: " + (nt === "paper" ? '<span class="c-bright">亮纸</span>（浅色）' : '<span class="c-bright">深墨</span>（默认）'), true);
+        break;
+      }
       case "search": case "find": case "搜": {
         var qs = String(arg || "").trim();
         if (!qs) { out('<span class="c-dim">用法: search &lt;关键词&gt;（标题 / 编号 / 标签 / 作者）</span>', true); break; }
@@ -1031,6 +1050,7 @@
     }
   }
 
-  /* ================= 14. 最新归档 ================= */
+  /* ================= 14. 恢复配色 / 最新归档 ================= */
+  try { applyTheme(localStorage.getItem("gl_theme") || "dark"); } catch (e) { /* 忽略 */ }
   setTimeout(loadLatest, 900);
 })();

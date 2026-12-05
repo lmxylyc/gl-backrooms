@@ -706,6 +706,46 @@
     });
   }
 
+  /* ---------------- 管理员批量删除 ---------------- */
+  var selectedPaths = {};
+
+  function updateBulkBtn() {
+    var b = $("#bar-bulk");
+    if (!b) return;
+    var n = Object.keys(selectedPaths).length;
+    var inList = !$("#view-list").classList.contains("hidden");
+    b.classList.toggle("hidden", !(isAdmin() && inList && listItems.length > 0));
+    b.textContent = n ? "删除所选 (" + n + ")" : "删除所选";
+    b.disabled = !n;
+  }
+  function resetSelection() {
+    selectedPaths = {};
+    updateBulkBtn();
+  }
+  function bulkDelete() {
+    var paths = Object.keys(selectedPaths);
+    if (!paths.length) { toast("先勾选要删除的条目", true); return; }
+    modal("批量删除", "确定删除选中的 <b>" + paths.length + "</b> 个条目？<br>该操作会提交到 GitHub，不可撤销。", "删除", function () {
+      var items = listItems.filter(function (x) { return selectedPaths[x.path]; });
+      var chain = Promise.resolve();
+      var done = 0;
+      items.forEach(function (it) {
+        chain = chain.then(function () {
+          return delFile(it.path, it.sha, "chore(gl-universe): 批量删除 " + it.name + " by " + auth.u);
+        }).then(function () { done++; });
+      });
+      chain.then(function () {
+        toast("已删除 " + done + " 条");
+        resetSelection();
+        loadList(false);
+      }).catch(function (e) {
+        toast("删除失败: " + (e.message || e), true);
+        resetSelection();
+        loadList(false);
+      });
+    }, true);
+  }
+
   function renderList() {
     var ul = $("#item-list");
     ul.innerHTML = "";
@@ -715,6 +755,7 @@
       var ext = it.name.split(".").pop();
       var size = it.size > 1024 ? (it.size / 1024).toFixed(1) + " KB" : it.size + " B";
       li.innerHTML =
+        (isAdmin() ? '<label class="item-chk"><input type="checkbox" class="item-sel"></label>' : "") +
         '<div class="item-title">' + esc(it.name) + "</div>" +
         '<div class="item-meta">' + esc(ext.toUpperCase()) + " · " + size + "</div>" +
         '<div class="item-ops">' +
@@ -722,8 +763,20 @@
         '<button type="button" data-act="dl">备份</button>' +
         '<button type="button" data-act="del" class="op-del">删除</button>' +
         "</div>";
+      if (isAdmin()) li.classList.add("sel-mode");
       ul.appendChild(li);
+      var cb = li.querySelector(".item-sel");
+      if (cb) {
+        cb.checked = !!selectedPaths[it.path];
+        cb.addEventListener("click", function (e) { e.stopPropagation(); });
+        cb.addEventListener("change", function () {
+          if (cb.checked) selectedPaths[it.path] = true;
+          else delete selectedPaths[it.path];
+          updateBulkBtn();
+        });
+      }
     });
+    updateBulkBtn();
   }
 
   /* 从 ?page=<slug> 直达编辑 */
@@ -1718,6 +1771,7 @@
     if (!$("#view-edit").classList.contains("hidden")) { togglePreview(); return; }
     loadList(true);
   });
+  $("#bar-bulk").addEventListener("click", function () { bulkDelete(); });
   $("#bar-new").addEventListener("click", function () {
     if (!$("#view-edit").classList.contains("hidden")) { doSave(); return; }
     if (!canWrite()) { toast("账号待审核，暂不能创作", true); return; }

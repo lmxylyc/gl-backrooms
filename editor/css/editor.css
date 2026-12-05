@@ -762,3 +762,29 @@ body { background: var(--bg); color: var(--fg); }
   .tb-home { padding: 3px 6px; font-size: 11px; }
   #topbar .tb-title { display: none; }
 }
+/* ===== v3.7 列表多选（管理员批量删除） ===== */
+.item.sel-mode { padding-left: 38px; }
+.item-chk {
+  position: absolute;
+  left: 10px;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  z-index: 2;
+}
+.item-sel {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--jade);
+  cursor: pointer;
+}
+#bar-bulk {
+  border-color: rgba(255, 122, 122, 0.4);
+  color: var(--red);
+}
+#bar-bulk:hover:not(:disabled) { background: rgba(255, 122, 122, 0.1); }
+#bar-bulk:disabled { opacity: 0.45; cursor: not-allowed; }

@@ -106,6 +106,10 @@
       ".md-table{border-collapse:collapse;font-size:13px;min-width:100%;}\n" +
       ".md-table th,.md-table td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top;}\n" +
       ".md-table th{background:var(--bg-2);color:var(--fg-bright);white-space:nowrap;}\n" +
+      ".p-siblings{max-width:820px;margin:26px auto 0;padding:14px clamp(16px,5vw,40px) 0;display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line-soft);font-size:12px;}\n" +
+      ".p-sib{color:var(--fg-bright);text-decoration:none;border:1px solid var(--hair,var(--line-soft));border-radius:2px;padding:6px 12px;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n" +
+      ".p-sib:hover{color:var(--jade);border-color:var(--line-dim);}\n" +
+      ".p-sib.none{color:var(--fg-faint);border-style:dashed;cursor:default;}\n" +
       ".p-foot{max-width:820px;margin:0 auto;padding:8px clamp(16px,5vw,40px) 40px;text-align:center;font-size:11.5px;color:var(--fg-faint);line-height:2;border-top:1px solid var(--line-soft);}\n" +
       ".p-foot a{color:var(--fg-bright);}\n" +
       "@media(max-width:760px){.p-nav{display:none;}.p-crumb{display:none;}}\n" +
@@ -130,11 +134,13 @@
       fieldsHTML(meta && meta.fields) +
       (bodyHtml || "") +
       "</article>\n" +
+      '<nav class="p-siblings" aria-label="归档导航"></nav>\n' +
       "</main>\n" +
       '<footer class="p-foot mono">\n' +
       '<div>— EOF · ' + esc(siteName) + " 档案库 —</div>\n" +
       '<div><a href="../archive.html">← 返回档案库</a> · <a href="../index.html">R.O.R 终端</a></div>\n' +
       "</footer>\n" +
+      '<script src="../js/siblings.js?v=20261205g"></script>\n' +
       "</body>\n" +
       "</html>";
   }
