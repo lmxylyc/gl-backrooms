@@ -45,6 +45,15 @@
       "bio": "",
       "role": "pending",
       "joined": "2026-12-07"
+    },
+    {
+      "u": "xialliu",
+      "salt": "UEArWlEDhnL7pqmz",
+      "hash": "becdc7b9ba0e5b90d5f770e3345b33a8fb77dfd2bb2b917e07bb85697455c9b8",
+      "display": "静水",
+      "bio": "",
+      "role": "pending",
+      "joined": "2026-12-07"
     }
   ]
 }
