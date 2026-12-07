@@ -36,6 +36,15 @@
       "bio": "",
       "role": "author",
       "joined": "2026-12-07"
+    },
+    {
+      "u": "jingshui",
+      "salt": "MJZvpnWHZIUeKNXJ",
+      "hash": "bb4826736a837d5055266261ba32cdef101ba1621615baff7858123bcccc5f2d",
+      "display": "静水",
+      "bio": "",
+      "role": "pending",
+      "joined": "2026-12-07"
     }
   ]
 }
