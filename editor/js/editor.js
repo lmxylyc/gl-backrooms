@@ -433,8 +433,18 @@
     return null;
   }
 
-  /* 读 users.json（404 视为空） */
+  /* 读 users.json（服务端模式走 API: 静态文件已不再公开暴露） */
   function loadUsers() {
+    if (SERVER_MODE) {
+      var req = isAdmin()
+        ? apiFetch("/users").then(function (j) { return Array.isArray(j.users) ? j.users : []; })
+        : apiFetch("/chat/members").then(function (j) {
+          return (Array.isArray(j.members) ? j.members : []).map(function (m) {
+            return { u: m.u, display: m.display || m.u, role: m.role, bio: m.bio || "", avatar: m.avatar || "" };
+          });
+        });
+      return req.then(function (arr) { users = arr; return users; }).catch(function () { users = []; return users; });
+    }
     return rawGet(cfg.path + "/" + USERS_FILE).then(function (text) {
       var o;
       try {
