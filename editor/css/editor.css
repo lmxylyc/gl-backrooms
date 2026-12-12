@@ -864,3 +864,18 @@ body { background: var(--bg); color: var(--fg); }
   border: 1px solid var(--lux-strong);
   pointer-events: none;
 }
+
+
+/* 登录验证码 */
+.captcha-box { display: flex; gap: 8px; align-items: stretch; }
+.captcha-box .finput { flex: 1; min-width: 0; }
+.captcha-img {
+  height: 46px;
+  width: 132px;
+  flex: none;
+  border: 1px solid rgba(255, 180, 84, 0.55);
+  border-radius: 2px;
+  background: #0b0f0d;
+  cursor: pointer;
+}
+.captcha-refresh { flex: none; min-height: 46px; padding: 0 10px; }

@@ -10,7 +10,7 @@
 <meta name="description" content="R.O.R 创作端口 · GL 层群宇宙协作编辑系统">
 <title>R.O.R 创作端口 · GL 协作编辑 v3.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23010402'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%2335e07a' font-family='monospace'%3E%3E_%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/editor.css?v=20261212d">
+<link rel="stylesheet" href="css/editor.css?v=20261212e">
 </head>
 <body>
 
@@ -45,6 +45,15 @@
       <div class="fgroup">
         <label class="flabel mono" for="a-p">密码</label>
         <input id="a-p" class="finput mono" type="password" autocomplete="current-password" placeholder="••••••••">
+      </div>
+      <div class="fgroup" id="captcha-row">
+        <label class="flabel mono" for="a-cap">验证码</label>
+        <div class="captcha-box">
+          <input id="a-cap" class="finput mono" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="6" placeholder="输入图中字符">
+          <img id="captcha-img" class="captcha-img" alt="验证码" title="点击刷新验证码">
+          <button id="captcha-refresh" type="button" class="btn btn-ghost mono captcha-refresh" aria-label="刷新验证码">[↻]</button>
+        </div>
+        <div class="fhelp mono dim">点击图片或 [↻] 刷新；验证码 5 分钟内有效</div>
       </div>
       <button id="a-login" type="submit" class="btn btn-primary mono btn-block">登 录</button>
     </form>
@@ -320,10 +329,10 @@
   </div>
 </div>
 
-<script src="../js/config.js?v=20261212d"></script>
-<script src="../js/sha256.js?v=20261212d"></script>
-<script src="../js/md.js?v=20261212d"></script>
-<script src="../js/pagemaker.js?v=20261212d"></script>
-<script src="js/editor.js?v=20261212d"></script>
+<script src="../js/config.js?v=20261212e"></script>
+<script src="../js/sha256.js?v=20261212e"></script>
+<script src="../js/md.js?v=20261212e"></script>
+<script src="../js/pagemaker.js?v=20261212e"></script>
+<script src="js/editor.js?v=20261212e"></script>
 </body>
 </html>

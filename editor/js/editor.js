@@ -137,8 +137,27 @@
     });
   }
 
-  function serverLogin(u, pw) {
-    return apiFetch("/login", { body: JSON.stringify({ u: u, pass: pw }) });
+  function serverLogin(u, pw, captchaId, captcha) {
+    return apiFetch("/login", { body: JSON.stringify({ u: u, pass: pw, captchaId: captchaId, captcha: captcha }) });
+  }
+
+  /* ---- 登录验证码（服务端图形验证码, 一次性 5 分钟有效） ---- */
+  var captchaId = "";
+
+  function loadCaptcha() {
+    if (!SERVER_MODE) return;
+    var img = $("#captcha-img");
+    var inp = $("#a-cap");
+    apiFetch("/captcha").then(function (j) {
+      captchaId = j.id || "";
+      try {
+        if (img) img.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(j.svg || "")));
+      } catch (e) { if (img) img.src = ""; }
+      if (inp) inp.value = "";
+    }).catch(function () {
+      captchaId = "";
+      if (img) img.src = "";
+    });
   }
 
   function serverLogout() {
@@ -624,11 +643,15 @@
     clearAuthError();
     if (SERVER_MODE) {
       if (!u || !pw) { authError("请输入用户名与密码"); return; }
-      serverLogin(u, pw).then(function (j) {
+      var capEl = $("#a-cap");
+      var cap = capEl ? capEl.value.trim() : "";
+      if (!captchaId || !cap) { authError("请输入验证码（点击图片可刷新）"); loadCaptcha(); return; }
+      serverLogin(u, pw, captchaId, cap).then(function (j) {
         setAuth({ u: j.u, display: j.display || j.u, role: j.role });
         loadUsers().then(function () { if (isAdmin()) renderAdmin(); }).catch(function () { /* 忽略 */ });
       }).catch(function (e) {
         authError("登录失败: " + (e && e.message ? e.message : e));
+        if (e && e.captcha) loadCaptcha();
       });
       return;
     }
@@ -1972,6 +1995,10 @@
     doBootstrap($("#b-key").value.trim(), $("#b-token").value.trim(), $("#b-u").value.trim().toLowerCase(), $("#b-d").value.trim(), $("#b-p").value);
   });
 
+  /* 验证码刷新 */
+  $("#captcha-img").addEventListener("click", loadCaptcha);
+  $("#captcha-refresh").addEventListener("click", loadCaptcha);
+
   /* 列表页签 */
   $$(".tab").forEach(function (tab) {
     tab.addEventListener("click", function () {
@@ -2153,6 +2180,7 @@
       $("#bootstrap").classList.add("hidden");
     }
     switchAuthTab("login");
+    if (SERVER_MODE) loadCaptcha();
   }
 
   /* 服务端模式下, 隐藏 GitHub/写作口令 专用的 UI */
@@ -2185,6 +2213,8 @@
           renderAuthUI();
         });
       }
+      /* 静态镜像(GitHub Pages 等, 无 /api 后端)时验证码不适用 */
+      if ($("#captcha-row")) $("#captcha-row").classList.add("hidden");
       return loadConfig().then(function () {
         return loadUsers();
       }).then(function () {
