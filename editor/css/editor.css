@@ -794,8 +794,11 @@ body { background: var(--bg); color: var(--fg); }
 #bar-bulk:hover:not(:disabled) { background: rgba(255, 122, 122, 0.1); }
 #bar-bulk:disabled { opacity: 0.45; cursor: not-allowed; }
 
+
+
 /* ==========================================================
    单色奢华风边框 · Luxury Frame（编辑器/创作端口）
+   由管理后台「奢华金边框」开关控制：body 带 .lux 类时启用
    ========================================================== */
 :root {
   --lux: #ffb454;
@@ -803,12 +806,12 @@ body { background: var(--bg); color: var(--fg); }
   --lux-soft: rgba(255, 180, 84, 0.30);
 }
 
-.auth-box,
-.item,
-.admin-user,
-.modal-box,
-.preview-panel,
-.save-banner {
+body.lux .auth-box,
+body.lux .item,
+body.lux .admin-user,
+body.lux .modal-box,
+body.lux .preview-panel,
+body.lux .save-banner {
   position: relative;
   border: 1px solid var(--lux-strong);
   outline: 1px solid var(--lux-soft);
@@ -817,22 +820,22 @@ body { background: var(--bg); color: var(--fg); }
   transition: border-color 0.28s ease, outline-color 0.28s ease, box-shadow 0.28s ease;
 }
 
-.auth-box:hover,
-.item:hover,
-.admin-user:hover,
-.modal-box:hover,
-.preview-panel:hover {
+body.lux .auth-box:hover,
+body.lux .item:hover,
+body.lux .admin-user:hover,
+body.lux .modal-box:hover,
+body.lux .preview-panel:hover {
   border-color: var(--lux);
   outline-color: rgba(255, 180, 84, 0.5);
   box-shadow: inset 0 0 30px rgba(255, 180, 84, 0.09);
 }
 
-.auth-box::before,
-.item::before,
-.admin-user::before,
-.modal-box::before,
-.preview-panel::before,
-.save-banner::before {
+body.lux .auth-box::before,
+body.lux .item::before,
+body.lux .admin-user::before,
+body.lux .modal-box::before,
+body.lux .preview-panel::before,
+body.lux .save-banner::before {
   content: "";
   position: absolute;
   top: -6px;
@@ -846,12 +849,12 @@ body { background: var(--bg); color: var(--fg); }
   pointer-events: none;
 }
 
-.auth-box::after,
-.item::after,
-.admin-user::after,
-.modal-box::after,
-.preview-panel::after,
-.save-banner::after {
+body.lux .auth-box::after,
+body.lux .item::after,
+body.lux .admin-user::after,
+body.lux .modal-box::after,
+body.lux .preview-panel::after,
+body.lux .save-banner::after {
   content: "";
   position: absolute;
   bottom: -6px;
@@ -864,8 +867,6 @@ body { background: var(--bg); color: var(--fg); }
   border: 1px solid var(--lux-strong);
   pointer-events: none;
 }
-
-
 /* 登录验证码 */
 .captcha-box { display: flex; gap: 8px; align-items: stretch; }
 .captcha-box .finput { flex: 1; min-width: 0; }

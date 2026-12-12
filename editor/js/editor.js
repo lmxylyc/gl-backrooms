@@ -1661,6 +1661,7 @@
   function fillConfigForm() {
     $("#c-name").value = siteConfig.site.name;
     $("#c-reg").checked = !!siteConfig.site.allowRegister;
+    if ($("#c-lux")) $("#c-lux").checked = siteConfig.site.lux !== false;
     /* 服务端模式下, 令牌/写作口令/仓库/路径均不再需要, 隐藏对应输入组 */
     ["#c-token", "#c-pass", "#c-repo", "#c-path"].forEach(function (sel) {
       var el = $(sel);
@@ -1701,11 +1702,13 @@
     if (SERVER_MODE) {
       var siteObj = {
         name: $("#c-name").value.trim() || "GL 层群宇宙",
-        allowRegister: $("#c-reg").checked
+        allowRegister: $("#c-reg").checked,
+        lux: $("#c-lux").checked
       };
       apiFetch("/config", { method: "PUT", body: JSON.stringify({ site: siteObj, setupKey: $("#c-key").value.trim() }) }).then(function () {
         siteConfig.site = siteObj;
         siteConfig.setupKey = $("#c-key").value.trim();
+        applyLux();
         res.className = "s-result ok";
         res.textContent = "> 配置已保存";
         toast("配置已保存");
@@ -1717,6 +1720,7 @@
     }
     siteConfig.site.name = $("#c-name").value.trim() || "GL 层群宇宙";
     siteConfig.site.allowRegister = $("#c-reg").checked;
+    siteConfig.site.lux = $("#c-lux").checked;
     var newToken = $("#c-token").value.trim();    var pass = normPass($("#c-pass").value);
     if (newToken && !pass) pass = normPass(getPass() || "");
     if (newToken && !pass) {
@@ -2195,12 +2199,20 @@
     if (note) note.textContent = "作为站长，请完成一次性初始化：设置设立密钥 + 创建站长账号。之后一切管理都在后台完成。";
   }
 
+  /* 奢华金边框开关: 根据站点配置给 body 加 .lux 类 */
+  function applyLux() {
+    try {
+      document.body.classList.toggle("lux", !(siteConfig.site && siteConfig.site.lux === false));
+    } catch (e) { /* 忽略 */ }
+  }
+
   function boot() {
     loadMeta();
     detectServer().then(function () {
       if (SERVER_MODE) {
         hideGithubUi();
         return serverConfig().then(function () {
+          applyLux();
           return loadUsers().catch(function () { return []; });
         }).then(function () {
           return serverMe();
@@ -2216,6 +2228,7 @@
       /* 静态镜像(GitHub Pages 等, 无 /api 后端)时验证码不适用 */
       if ($("#captcha-row")) $("#captcha-row").classList.add("hidden");
       return loadConfig().then(function () {
+        applyLux();
         return loadUsers();
       }).then(function () {
         /* 会话恢复 */
