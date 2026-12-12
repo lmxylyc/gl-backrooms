@@ -184,12 +184,20 @@
     toastTimer = setTimeout(function () { t.className = "toast"; }, 2400);
   }
 
+  /* 三档身份: founder(站长) > admin(管理员) > member(成员); author 为旧数据兼容 */
+  function normRole(r) { return r === "author" ? "member" : r; }
+  function roleLabel(r) {
+    var m = { founder: "站长", admin: "管理员", member: "成员", author: "成员", pending: "待审核" };
+    return m[r] || r;
+  }
+  function isFounder() { return !!auth && normRole(auth.role) === "founder"; }
+
   function canWrite() {
-    return auth && (auth.role === "admin" || auth.role === "author");
+    return !!auth && ["founder", "admin", "member"].indexOf(normRole(auth.role)) >= 0;
   }
 
   function isAdmin() {
-    return auth && auth.role === "admin";
+    return !!auth && (normRole(auth.role) === "founder" || normRole(auth.role) === "admin");
   }
 
   /* ================= 存储 ================= */
@@ -583,7 +591,7 @@
   function setAuth(user) {
     auth = user;
     persistSession(user.u);
-    $("#user-chip").innerHTML = esc(user.display || user.u) + ' <span class="role">[' + esc(user.role) + "]</span>";
+    $("#user-chip").innerHTML = esc(user.display || user.u) + ' <span class="role">[' + esc(roleLabel(user.role)) + "]</span>";
     $("#user-chip").classList.remove("hidden");
     $("#btn-admin").classList.toggle("hidden", !isAdmin());
     $("#topbar").classList.remove("hidden");
@@ -650,9 +658,9 @@
       if (!pw || pw.length < 6) { authError("密码至少 6 位"); return; }
       apiFetch("/register", { body: JSON.stringify({ u: u, display: display, pass: pw, setupKey: key || "" }) }).then(function (j) {
         loadUsers().catch(function () { /* 忽略 */ });
-        if (j.role === "admin") {
+        if (j.role === "founder" || j.role === "admin") {
           toast("站长账号已创建");
-          setAuth({ u: j.u, display: j.display || j.u, role: "admin" });
+          setAuth({ u: j.u, display: j.display || j.u, role: j.role });
         } else {
           toast("注册成功，等待站长审核");
           $("#a-u").value = u;
@@ -742,10 +750,10 @@
       if (!validateUsername(u)) { authError("站长用户名需为 2-20 位小写字母/数字/_/-"); return; }
       if (pw.length < 6) { authError("密码至少 6 位"); return; }
       apiFetch("/register", { body: JSON.stringify({ u: u, display: display, pass: pw, setupKey: key }) }).then(function (j) {
-        if (j.role !== "admin") throw new Error("站点已有站长账号，请直接注册或让现有站长添加");
+        if (j.role !== "founder") throw new Error("站点已有站长账号，请直接注册或让现有站长添加");
         loadUsers().catch(function () { /* 忽略 */ });
         toast("站点初始化完成");
-        setAuth({ u: j.u, display: j.display || j.u, role: "admin" });
+        setAuth({ u: j.u, display: j.display || j.u, role: "founder" });
       }).catch(function (e) {
         authError("初始化失败: " + (e && e.message ? e.message : e));
       });
@@ -1510,25 +1518,35 @@
   function renderUsers() {
     var box = $("#admin-users");
     box.innerHTML = "";
+    var anyFounder = users.some(function (x) { return normRole(x.role) === "founder"; });
     users.forEach(function (u2) {
       if (u2.role === "pending") return;
+      var isF = normRole(u2.role) === "founder";
+      var canTouch = !isF || isFounder();
       var el = document.createElement("div");
       el.className = "admin-user";
+      var ops = canTouch
+        ? '<select data-op="role" data-u="' + esc(u2.u) + '">' + roleOptionsHtml(u2.role, isFounder() || !anyFounder) + "</select>" +
+          '<button type="button" data-op="pw" data-u="' + esc(u2.u) + '">重置密码</button>' +
+          '<button type="button" data-op="del" data-u="' + esc(u2.u) + '" class="au-del">删除</button>'
+        : '<span class="au-role founder">站长</span>';
       el.innerHTML =
         '<div class="au-main"><span class="au-name">' + esc(u2.display || u2.u) + "</span>" +
         '<span class="au-meta"> @' + esc(u2.u) + "</span>" +
-        '<span class="au-role ' + esc(u2.role) + '">' + esc(u2.role) + "</span></div>" +
+        '<span class="au-role ' + esc(normRole(u2.role)) + '">' + esc(roleLabel(u2.role)) + "</span></div>" +
         '<div class="au-meta">' + esc(u2.bio || "") + " · 加入于 " + esc(u2.joined) + "</div>" +
-        '<div class="au-ops">' +
-        '<select data-op="role" data-u="' + esc(u2.u) + '">' +
-        '<option value="author"' + (u2.role === "author" ? " selected" : "") + ">作者</option>" +
-        '<option value="admin"' + (u2.role === "admin" ? " selected" : "") + ">站长</option>" +
-        "</select>" +
-        '<button type="button" data-op="pw" data-u="' + esc(u2.u) + '">重置密码</button>' +
-        '<button type="button" data-op="del" data-u="' + esc(u2.u) + '" class="au-del">删除</button>' +
-        "</div>";
+        '<div class="au-ops">' + ops + "</div>";
       box.appendChild(el);
     });
+  }
+
+  function roleOptionsHtml(cur, allowFounder) {
+    var c = normRole(cur || "member");
+    var opts = [["member", "成员"], ["admin", "管理员"]];
+    if (allowFounder) opts.push(["founder", "站长"]);
+    return opts.map(function (p) {
+      return '<option value="' + p[0] + '"' + (p[0] === c ? " selected" : "") + ">" + p[1] + "</option>";
+    }).join("");
   }
 
   function adminOp(e) {
@@ -1872,7 +1890,7 @@
         var mine = null;
         users.forEach(function (x) { if (x.u === auth.u) mine = x; });
         if (mine) { mine.display = display; mine.bio = bio; }
-        $("#user-chip").innerHTML = esc(display) + ' <span class="role">[' + esc(auth.role) + "]</span>";
+        $("#user-chip").innerHTML = esc(display) + ' <span class="role">[' + esc(roleLabel(auth.role)) + "]</span>";
         res.className = "s-result ok";
         res.textContent = "> 资料已更新";
         toast("资料已更新");
@@ -1890,7 +1908,7 @@
       auth.display = display;
       auth.bio = bio;
       users.forEach(function (x) { if (x.u === auth.u) { x.display = display; x.bio = bio; } });
-      $("#user-chip").innerHTML = esc(display) + ' <span class="role">[' + esc(auth.role) + "]</span>";
+      $("#user-chip").innerHTML = esc(display) + ' <span class="role">[' + esc(roleLabel(auth.role)) + "]</span>";
       res.className = "s-result ok";
       res.textContent = "> 资料已更新";
       toast("资料已更新");
@@ -2131,7 +2149,7 @@
     } else {
       st.textContent = "> " + esc(siteConfig.site.name || "GL 层群宇宙") +
         " · 注册: " + (siteConfig.site.allowRegister ? "开放(需审核)" : "关闭") +
-        " · 已有 " + users.filter(function (x) { return x.role === "admin" || x.role === "author"; }).length + " 位作者";
+        " · 已有 " + users.filter(function (x) { return ["founder", "admin", "member"].indexOf(normRole(x.role)) >= 0; }).length + " 位作者";
       $("#bootstrap").classList.add("hidden");
     }
     switchAuthTab("login");

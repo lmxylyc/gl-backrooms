@@ -497,7 +497,9 @@ body.kb-open #toast { bottom: 20px; }
   padding: 1px 8px;
   color: var(--bg);
 }
+.au-role.founder { background: var(--jade); color: #04120c; }
 .au-role.admin { background: var(--amber); }
+.au-role.member { background: var(--fg); }
 .au-role.author { background: var(--fg); }
 .au-role.pending { background: var(--fg-dim); }
 .au-meta { font-size: 12px; color: var(--fg-dim); margin-top: 2px; word-break: break-all; }
