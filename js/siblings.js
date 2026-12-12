@@ -22,13 +22,26 @@
   var wantId = (params.get("id") || "").trim();
   var slug = decodeURIComponent((location.pathname.split("/").pop() || "")).replace(/\.html$/i, "");
 
-  fetch("https://api.github.com/repos/" + REPO + "/contents/" + enc(CONTENT + "/archives"), {
-    headers: { Accept: "application/vnd.github+json" },
-    cache: "no-store"
-  })
-    .then(function (r) { return r.ok ? r.json() : []; })
-    .then(function (arr) {
-      var files = (arr || []).filter(function (f) { return f.type === "file" && /\.json$/i.test(f.name); });
+  /* 自建服务优先: 同源 /api/list; 静态镜像无 /api 时回退 GitHub Contents API */
+  function apiList(dir) {
+    return fetch("/api/list?dir=" + encodeURIComponent(dir), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
+      .then(function (j) {
+        if (!j || !Array.isArray(j.files)) throw new Error("no-api");
+        return j.files.filter(function (f) { return /\.json$/i.test(f.name); });
+      })
+      .catch(function () {
+        return fetch("https://api.github.com/repos/" + REPO + "/contents/" + enc(dir), {
+          headers: { Accept: "application/vnd.github+json" },
+          cache: "no-store"
+        }).then(function (r) { return r.ok ? r.json() : []; }).then(function (arr) {
+          return (arr || []).filter(function (f) { return f.type === "file" && /\.json$/i.test(f.name); });
+        });
+      });
+  }
+
+  apiList(CONTENT + "/archives")
+    .then(function (files) {
       return Promise.all(files.map(function (f) {
         return fetch(enc(CONTENT + "/archives/" + f.name), { cache: "no-store" })
           .then(function (r) { return r.ok ? r.json() : null; })

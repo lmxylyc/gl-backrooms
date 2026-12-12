@@ -459,16 +459,26 @@
       if (c && c.t && Date.now() - c.t < 600000 && c.list && c.list.length) return Promise.resolve(c.list);
     } catch (e) { /* 忽略 */ }
     var REPO = (window.GL && GL.config && GL.config.repo) || "lmxylyc/gl-backrooms";
-    return fetch("https://api.github.com/repos/" + REPO + "/contents/content/archives", {
-      headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
-    }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    }).then(function (arr) {
-      var names = (arr || []).filter(function (f) { return f.type === "file" && /\.json$/.test(f.name); })
-        .map(function (f) { return f.name; });
-      return archiveEntriesFromFiles(names);
-    }).then(function (list) {
+    return fetch("/api/list?dir=content/archives", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
+      .then(function (j) {
+        if (!j || !Array.isArray(j.files)) throw new Error("no-api");
+        return j.files.filter(function (f) { return /\.json$/.test(f.name); }).map(function (f) { return f.name; });
+      })
+      .catch(function () {
+        return fetch("https://api.github.com/repos/" + REPO + "/contents/content/archives", {
+          headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
+        }).then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        }).then(function (arr) {
+          return (arr || []).filter(function (f) { return f.type === "file" && /\.json$/.test(f.name); })
+            .map(function (f) { return f.name; });
+        });
+      })
+      .then(function (names) {
+        return archiveEntriesFromFiles(names);
+      }).then(function (list) {
       list.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
       try { localStorage.setItem(ARCH_KEY, JSON.stringify({ t: Date.now(), list: list })); } catch (e) { /* 忽略 */ }
       return list;
@@ -777,22 +787,32 @@
     } catch (e) { /* 忽略 */ }
 
     var REPO = (window.GL && GL.config && GL.config.repo) || "lmxylyc/gl-backrooms";
-    fetch("https://api.github.com/repos/" + REPO + "/contents/content/archives", {
-      headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
-    }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    }).then(function (arr) {
-      if (!Array.isArray(arr)) throw new Error("bad");
-      var files = arr.filter(function (f) { return f.type === "file" && /\.json$/.test(f.name); });
-      files.sort(function (a, b) { return a.name < b.name ? 1 : -1; });
-      files = files.slice(0, 6);
-      return Promise.all(files.map(function (f) {
-        return fetch("content/archives/" + encodeURIComponent(f.name), { cache: "no-store" })
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .catch(function () { return null; });
-      }));
-    }).then(function (list) {
+    fetch("/api/list?dir=content/archives", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
+      .then(function (j) {
+        if (!j || !Array.isArray(j.files)) throw new Error("no-api");
+        return j.files.filter(function (f) { return /\.json$/.test(f.name); });
+      })
+      .catch(function () {
+        return fetch("https://api.github.com/repos/" + REPO + "/contents/content/archives", {
+          headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
+        }).then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        }).then(function (arr) {
+          if (!Array.isArray(arr)) throw new Error("bad");
+          return arr.filter(function (f) { return f.type === "file" && /\.json$/.test(f.name); });
+        });
+      })
+      .then(function (files) {
+        files.sort(function (a, b) { return a.name < b.name ? 1 : -1; });
+        files = files.slice(0, 6);
+        return Promise.all(files.map(function (f) {
+          return fetch("content/archives/" + encodeURIComponent(f.name), { cache: "no-store" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .catch(function () { return null; });
+        }));
+      }).then(function (list) {
       list = list.filter(Boolean).sort(function (a, b) {
         return String(b.date || "").localeCompare(String(a.date || ""));
       });

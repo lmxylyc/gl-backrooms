@@ -1,0 +1,22 @@
+# GL 层群宇宙 · 内容服务 systemd 单元
+# 安装: cp gl-server.service /etc/systemd/system/
+#       systemctl daemon-reload && systemctl enable --now gl-server
+[Unit]
+Description=GL Backrooms content server (api)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/gl-server
+Environment=PORT=8787
+Environment=SITE_DIR=/var/www/gl
+Environment=GL_SECRET_FILE=/opt/gl-server/.gl-session-secret
+ExecStart=/usr/bin/node /opt/gl-server/server.js
+Restart=always
+RestartSec=3
+# 日志: journalctl -u gl-server -f
+
+[Install]
+WantedBy=multi-user.target

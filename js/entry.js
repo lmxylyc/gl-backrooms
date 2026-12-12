@@ -27,9 +27,18 @@
   }
 
   function listDir(dir) {
-    return fetch("https://api.github.com/repos/" + REPO + "/contents/" + enc(dir), {
-      headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
-    }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+    /* 自建服务优先: 同源 /api/list; 静态镜像无 /api 时回退 GitHub Contents API */
+    return fetch("/api/list?dir=" + encodeURIComponent(dir), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
+      .then(function (j) {
+        if (!j || !Array.isArray(j.files)) throw new Error("no-api");
+        return j.files;
+      })
+      .catch(function () {
+        return fetch("https://api.github.com/repos/" + REPO + "/contents/" + enc(dir), {
+          headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
+        }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+      });
   }
 
   function readJson(dir, name) {

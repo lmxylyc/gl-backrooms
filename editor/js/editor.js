@@ -94,6 +94,87 @@
     }
   }
 
+  /* ================= 服务端 API（自建后端模式） =================
+     站点由自建服务托管时(存在 /api), 账号/读写全部走服务端；
+     静态镜像(如 GitHub Pages)下没有 /api, 自动保留原 GitHub 模式。 */
+  var API_BASE = "/api";
+  var SERVER_MODE = false;
+
+  function apiFetch(path, opts) {
+    opts = opts || {};
+    opts.method = opts.method || (opts.body ? "POST" : "GET");
+    opts.headers = opts.headers || {};
+    opts.headers["Content-Type"] = "application/json";
+    opts.credentials = "same-origin";
+    return safeFetch(API_BASE + path, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) {
+          var e = new Error((j && (j.error || j.message)) || ("HTTP " + r.status));
+          e.status = r.status;
+          throw e;
+        }
+        return j || {};
+      });
+    });
+  }
+
+  function detectServer() {
+    return safeFetch(API_BASE + "/health", { cache: "no-store" }).then(function (r) {
+      return r.ok ? r.json().catch(function () { return null; }) : null;
+    }).then(function (j) {
+      SERVER_MODE = !!(j && j.ok);
+      return SERVER_MODE;
+    }).catch(function () {
+      SERVER_MODE = false;
+      return false;
+    });
+  }
+
+  function serverConfig() {
+    return apiFetch("/config").then(function (j) {
+      siteConfig = { site: j.site || { name: "GL 层群宇宙", allowRegister: true }, setupKey: "", token: "", tokenEnc: "" };
+      return siteConfig;
+    });
+  }
+
+  function serverLogin(u, pw) {
+    return apiFetch("/login", { body: JSON.stringify({ u: u, pass: pw }) });
+  }
+
+  function serverLogout() {
+    return apiFetch("/logout", { body: "{}" }).catch(function () { return {}; });
+  }
+
+  function serverMe() {
+    return apiFetch("/me").then(function (j) { return j && j.u ? j : null; }).catch(function () { return null; });
+  }
+
+  function serverUsers() {
+    return apiFetch("/users").then(function (j) { return Array.isArray(j.users) ? j.users : []; }).catch(function () { return []; });
+  }
+
+  function serverListDir(dir) {
+    return apiFetch("/list?dir=" + encodeURIComponent(dir)).then(function (j) {
+      return (j.files || []).map(function (f) {
+        return { name: f.name, path: f.path, sha: "", size: f.size || 0, type: "file" };
+      });
+    });
+  }
+
+  function serverGetFile(path) {
+    return apiFetch("/file?path=" + encodeURIComponent(path)).then(function (j) {
+      return { content: j.content || "", encoding: "base64", path: j.path || path, sha: "" };
+    });
+  }
+
+  function serverSave(payloadObj) {
+    return apiFetch("/save", { body: JSON.stringify(payloadObj) });
+  }
+
+  function serverUserOp(body) {
+    return apiFetch("/users", { body: JSON.stringify(body) });
+  }
+
   function toast(msg, isErr) {
     var t = $("#toast");
     if (!t) return;
@@ -206,6 +287,7 @@
   }
 
   function listDir(dir) {
+    if (SERVER_MODE) return serverListDir(dir);
     if (!cfg.repo || typeof cfg.repo !== "string") {
       return Promise.reject(new Error("仓库配置无效，请检查 config.js 中的 repo 设置"));
     }
@@ -217,6 +299,7 @@
   }
 
   function getFile(path) {
+    if (SERVER_MODE) return serverGetFile(path);
     if (!cfg.repo || typeof cfg.repo !== "string") {
       return Promise.reject(new Error("仓库配置无效，请检查 config.js 中的 repo 设置"));
     }
@@ -255,6 +338,7 @@
   }
 
   function actionPublish(payloadObj) {
+    if (SERVER_MODE) return serverSave(payloadObj);
     return ensureToken().then(function (tok) {
       cfg.token = tok;
       return dispatchPayload(tok, payloadObj).then(function () { return waitForRun(120000); });
@@ -443,6 +527,7 @@
 
   /* 读 site-config.json（404 视为默认） */
   function loadConfig() {
+    if (SERVER_MODE) return serverConfig();
     return rawGet(cfg.path + "/" + CONFIG_FILE).then(function (text) {
       try {
         var o = JSON.parse(text);
@@ -510,6 +595,7 @@
   function logout() {
     auth = null;
     clearSession();
+    if (SERVER_MODE) serverLogout();
     $("#topbar").classList.add("hidden");
     showView("auth");
     renderAuthUI();
@@ -528,6 +614,16 @@
 
   function doLogin(u, pw) {
     clearAuthError();
+    if (SERVER_MODE) {
+      if (!u || !pw) { authError("请输入用户名与密码"); return; }
+      serverLogin(u, pw).then(function (j) {
+        setAuth({ u: j.u, display: j.display || j.u, role: j.role });
+        loadUsers().then(function () { if (isAdmin()) renderAdmin(); }).catch(function () { /* 忽略 */ });
+      }).catch(function (e) {
+        authError("登录失败: " + (e && e.message ? e.message : e));
+      });
+      return;
+    }
     var user = findUser(u);
     if (!user) {
       authError("账号库中找不到 \"" + u + "\"(当前可登录 " + users.length + " 个账号)。若提示 0 个, 说明 users.json 未加载成功, 请按 Ctrl+F5 强刷或开无痕窗口重试");
@@ -548,6 +644,26 @@
 
   function doRegister(u, display, pw, key, pass) {
     clearAuthError();
+    if (SERVER_MODE) {
+      if (!validateUsername(u)) { authError("用户名需为 2-20 位小写字母/数字/_/-"); return; }
+      if (!display || display.length > 20) { authError("昵称不能为空且不超过 20 字"); return; }
+      if (!pw || pw.length < 6) { authError("密码至少 6 位"); return; }
+      apiFetch("/register", { body: JSON.stringify({ u: u, display: display, pass: pw, setupKey: key || "" }) }).then(function (j) {
+        loadUsers().catch(function () { /* 忽略 */ });
+        if (j.role === "admin") {
+          toast("站长账号已创建");
+          setAuth({ u: j.u, display: j.display || j.u, role: "admin" });
+        } else {
+          toast("注册成功，等待站长审核");
+          $("#a-u").value = u;
+          switchAuthTab("login");
+          $("#a-p").focus();
+        }
+      }).catch(function (e) {
+        authError("注册失败: " + (e && e.message ? e.message : e));
+      });
+      return;
+    }
     if (!validateUsername(u)) { authError("用户名需为 2-20 位小写字母/数字/_/-"); return; }
     if (!display || display.length > 20) { authError("昵称不能为空且不超过 20 字"); return; }
     if (!pw || pw.length < 6) { authError("密码至少 6 位"); return; }
@@ -621,6 +737,20 @@
 
   function doBootstrap(key, token, u, display, pw) {
     clearAuthError();
+    if (SERVER_MODE) {
+      if (!key || !u || !display || !pw) { authError("初始化需填写设立密钥、站长账号与密码"); return; }
+      if (!validateUsername(u)) { authError("站长用户名需为 2-20 位小写字母/数字/_/-"); return; }
+      if (pw.length < 6) { authError("密码至少 6 位"); return; }
+      apiFetch("/register", { body: JSON.stringify({ u: u, display: display, pass: pw, setupKey: key }) }).then(function (j) {
+        if (j.role !== "admin") throw new Error("站点已有站长账号，请直接注册或让现有站长添加");
+        loadUsers().catch(function () { /* 忽略 */ });
+        toast("站点初始化完成");
+        setAuth({ u: j.u, display: j.display || j.u, role: "admin" });
+      }).catch(function (e) {
+        authError("初始化失败: " + (e && e.message ? e.message : e));
+      });
+      return;
+    }
     if (!key || !token || !u || !display || !pw) { authError("初始化需填写全部字段"); return; }
     if (!validateUsername(u)) { authError("站长用户名需为 2-20 位小写字母/数字/_/-"); return; }
     if (pw.length < 6) { authError("密码至少 6 位"); return; }
@@ -684,7 +814,7 @@
     var meta = $("#list-meta");
     var errBox = $("#list-error");
     var emptyEl = $("#empty-state");
-    if (showBusy) meta.textContent = "正在从 GitHub 拉取 ...";
+    if (showBusy) meta.textContent = SERVER_MODE ? "正在从服务器拉取 ..." : "正在从 GitHub 拉取 ...";
     errBox.classList.add("hidden");
     return listDir(currentDir()).then(function (arr) {
       var files = Array.isArray(arr) ? arr.filter(function (f) { return f.type === "file"; }) : [];
@@ -1391,6 +1521,29 @@
     if (!el) return;
     var u2 = el.dataset.u;
     var op = el.dataset.op;
+    if (SERVER_MODE) {
+      var okCb = function (txt) { toast(txt); return loadUsers().then(function () { renderAdmin(); }); };
+      var failCb = function (e2) { toast("操作失败: " + (e2.message || e2), true); };
+      if (op === "role") {
+        serverUserOp({ action: "role", u: u2, role: el.value }).then(function () { toast("已更新 " + u2); }).catch(failCb);
+      } else if (op === "ok") {
+        serverUserOp({ action: "approve", u: u2 }).then(function () { return okCb("已批准 " + u2); }).catch(failCb);
+      } else if (op === "rej") {
+        modal("拒绝注册", "确定拒绝 <b>" + esc(u2) + "</b> 的注册申请并删除记录？", "拒绝", function () {
+          serverUserOp({ action: "reject", u: u2 }).then(function () { return okCb("已拒绝"); }).catch(failCb);
+        }, true);
+      } else if (op === "pw") {
+        modal("重置密码", "为 <b>" + esc(u2) + "</b> 设置新密码（至少 6 位）:", "重置", function (pw) {
+          if (!pw || pw.length < 6) { toast("密码至少 6 位", true); return; }
+          serverUserOp({ action: "password", u: u2, pass: pw }).then(function () { toast("密码已重置"); }).catch(failCb);
+        }, true, true);
+      } else if (op === "del") {
+        modal("删除用户", "确定删除用户 <b>" + esc(u2) + "</b>？其页面将保留（作者署名不变）。", "删除", function () {
+          serverUserOp({ action: "delete", u: u2 }).then(function () { return okCb("已删除"); }).catch(failCb);
+        }, true);
+      }
+      return;
+    }
     if (op === "ok") {
       updateUsers(function (arr) {
         arr.forEach(function (x) { if (x.u === u2) x.role = "author"; });
@@ -1452,6 +1605,13 @@
   function fillConfigForm() {
     $("#c-name").value = siteConfig.site.name;
     $("#c-reg").checked = !!siteConfig.site.allowRegister;
+    /* 服务端模式下, 令牌/写作口令/仓库/路径均不再需要, 隐藏对应输入组 */
+    ["#c-token", "#c-pass", "#c-repo", "#c-path"].forEach(function (sel) {
+      var el = $(sel);
+      if (!el) return;
+      var fg = el.closest(".fgroup");
+      if (fg) fg.classList.toggle("hidden", SERVER_MODE);
+    });
     $("#c-token").value = "";
     $("#c-token").placeholder = siteConfig.tokenEnc ? "已加密保存（留空=不修改；填入新令牌=更换）" : "github_pat_... 或 ghp_...";
     $("#c-pass").value = getPass() || "";
@@ -1482,6 +1642,23 @@
 
   function saveConfig() {
     var res = $("#c-result");
+    if (SERVER_MODE) {
+      var siteObj = {
+        name: $("#c-name").value.trim() || "GL 层群宇宙",
+        allowRegister: $("#c-reg").checked
+      };
+      apiFetch("/config", { method: "PUT", body: JSON.stringify({ site: siteObj, setupKey: $("#c-key").value.trim() }) }).then(function () {
+        siteConfig.site = siteObj;
+        siteConfig.setupKey = $("#c-key").value.trim();
+        res.className = "s-result ok";
+        res.textContent = "> 配置已保存";
+        toast("配置已保存");
+      }).catch(function (e) {
+        res.className = "s-result err";
+        res.textContent = "> 保存失败: " + (e && e.message ? e.message : e);
+      });
+      return;
+    }
     siteConfig.site.name = $("#c-name").value.trim() || "GL 层群宇宙";
     siteConfig.site.allowRegister = $("#c-reg").checked;
     var newToken = $("#c-token").value.trim();    var pass = normPass($("#c-pass").value);
@@ -1571,8 +1748,17 @@
   /* 管理员自助诊断: 验证「写作口令 + 写入令牌」能否真正完成一次写入（空提交, 不改动任何文件） */
   function verifyTokenAndPass() {
     var res = $("#c-result");
-    var lines = [];
-    var aborted = false;
+    if (SERVER_MODE) {
+      apiFetch("/health").then(function (j) {
+        res.className = "s-result ok";
+        res.textContent = "> 后端连接正常（" + (j.site || "GL 层群宇宙") + "，共 " + (j.pages || 0) + " 个页面）\n> 提示：服务端模式下写作权限由账号密码控制，不再需要写作口令。";
+      }).catch(function (e) {
+        res.className = "s-result err";
+        res.textContent = "> 后端连接失败: " + (e && e.message ? e.message : e);
+      });
+      return;
+    }
+    var lines = [];    var aborted = false;
     function show(kind) {
       res.className = "s-result" + (kind === "err" ? " err" : kind === "ok" ? " ok" : "");
       res.textContent = lines.join("\n");
@@ -1664,6 +1850,23 @@
     var bio = $("#p-bio").value.trim();
     var res = $("#p-result");
     if (!display) { res.className = "s-result err"; res.textContent = "> 昵称不能为空"; return; }
+    if (SERVER_MODE) {
+      apiFetch("/profile", { method: "PUT", body: JSON.stringify({ display: display, bio: bio }) }).then(function () {
+        auth.display = display;
+        auth.bio = bio;
+        var mine = null;
+        users.forEach(function (x) { if (x.u === auth.u) mine = x; });
+        if (mine) { mine.display = display; mine.bio = bio; }
+        $("#user-chip").innerHTML = esc(display) + ' <span class="role">[' + esc(auth.role) + "]</span>";
+        res.className = "s-result ok";
+        res.textContent = "> 资料已更新";
+        toast("资料已更新");
+      }).catch(function (e) {
+        res.className = "s-result err";
+        res.textContent = "> 保存失败: " + (e && e.message ? e.message : e);
+      });
+      return;
+    }
     updateUsers(function (arr) {
       arr.forEach(function (x) {
         if (x.u === auth.u) { x.display = display; x.bio = bio; }
@@ -1919,26 +2122,55 @@
     switchAuthTab("login");
   }
 
+  /* 服务端模式下, 隐藏 GitHub/写作口令 专用的 UI */
+  function hideGithubUi() {
+    ["#b-token", "#r-pass"].forEach(function (sel) {
+      var el = $(sel);
+      if (!el) return;
+      var fg = el.closest(".fgroup");
+      if (fg) fg.classList.add("hidden");
+    });
+    var note = $("#bootstrap .bootstrap-note");
+    if (note) note.textContent = "作为站长，请完成一次性初始化：设置设立密钥 + 创建站长账号。之后一切管理都在后台完成。";
+  }
+
   function boot() {
     loadMeta();
-    loadConfig().then(function () {
-      return loadUsers();
-    }).then(function () {
-      /* 会话恢复 */
-      var sess = null;
-      try { sess = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) { sess = null; }
-      if (sess && sess.u) {
-        var user = findUser(sess.u);
-        if (user) {
-          setAuth(user);
-          return;
-        }
+    detectServer().then(function () {
+      if (SERVER_MODE) {
+        hideGithubUi();
+        return serverConfig().then(function () {
+          return loadUsers().catch(function () { return []; });
+        }).then(function () {
+          return serverMe();
+        }).then(function (sess) {
+          if (sess) {
+            setAuth({ u: sess.u, display: sess.display || sess.u, role: sess.role });
+            return;
+          }
+          showView("auth");
+          renderAuthUI();
+        });
       }
-      showView("auth");
-      renderAuthUI();
+      return loadConfig().then(function () {
+        return loadUsers();
+      }).then(function () {
+        /* 会话恢复 */
+        var sess = null;
+        try { sess = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) { sess = null; }
+        if (sess && sess.u) {
+          var user = findUser(sess.u);
+          if (user) {
+            setAuth(user);
+            return;
+          }
+        }
+        showView("auth");
+        renderAuthUI();
+      });
     }).catch(function (e) {
       var st = $("#auth-status");
-      st.textContent = "> 无法连接 GitHub: " + (e.message || e) + "\n> 请检查网络后刷新页面。";
+      st.textContent = "> 站点初始化失败: " + (e.message || e) + "\n> 请检查网络后刷新页面。";
       showView("auth");
       switchAuthTab("login");
     });

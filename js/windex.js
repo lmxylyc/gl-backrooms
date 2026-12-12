@@ -45,14 +45,22 @@
     if (!dir || typeof dir !== "string") {
       return Promise.reject(new Error("目录路径无效"));
     }
-    return safeFetch("https://api.github.com/repos/" + REPO + "/contents/" + encPath(dir), {
-      headers: { Accept: "application/vnd.github+json" }
-    }).then(function (r) {
-      if (r.status === 404) return [];
-      if (!r.ok) throw new Error("HTTP " + r.status);
+    /* 自建服务优先: 同源 /api/list; 静态镜像无 /api 时回退 GitHub Contents API */
+    return safeFetch("/api/list?dir=" + encodeURIComponent(dir), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("no-api");
       return r.json();
-    }).then(function (arr) {
-      return Array.isArray(arr) ? arr.filter(function (f) { return f.type === "file"; }) : [];
+    }).then(function (j) {
+      if (!j || !Array.isArray(j.files)) throw new Error("no-api");
+      return j.files.map(function (f) { return { name: f.name, path: f.path, type: "file", size: f.size || 0 }; });
+    }).catch(function () {
+      return safeFetch("https://api.github.com/repos/" + REPO + "/contents/" + encPath(dir), {
+        headers: { Accept: "application/vnd.github+json" }
+      }).then(function (r) {
+        if (!r.ok) return [];
+        return r.json();
+      }).then(function (arr) {
+        return Array.isArray(arr) ? arr.filter(function (f) { return f.type === "file"; }) : [];
+      });
     });
   }
 
