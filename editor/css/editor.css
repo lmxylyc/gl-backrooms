@@ -156,6 +156,8 @@ input, select, textarea {
 }
 .item-ops button.op-del { color: var(--red); border-color: rgba(255, 93, 93, 0.5); }
 .item-ops button:active { background: var(--line-dim); }
+.item.readonly { opacity: 0.65; }
+.item.readonly .item-title { color: var(--fg-dim); }
 
 .empty {
   text-align: center;

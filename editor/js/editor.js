@@ -156,7 +156,7 @@
   function serverListDir(dir) {
     return apiFetch("/list?dir=" + encodeURIComponent(dir)).then(function (j) {
       return (j.files || []).map(function (f) {
-        return { name: f.name, path: f.path, sha: "", size: f.size || 0, type: "file" };
+        return { name: f.name, path: f.path, sha: "", size: f.size || 0, type: "file", authorU: f.authorU || "" };
       });
     });
   }
@@ -818,7 +818,7 @@
     errBox.classList.add("hidden");
     return listDir(currentDir()).then(function (arr) {
       var files = Array.isArray(arr) ? arr.filter(function (f) { return f.type === "file"; }) : [];
-      listItems = files.map(function (f) { return { name: f.name, path: f.path, sha: f.sha, size: f.size || 0 }; });
+      listItems = files.map(function (f) { return { name: f.name, path: f.path, sha: f.sha, size: f.size || 0, authorU: f.authorU || "" }; });
       meta.textContent = "共 " + listItems.length + " 条 · " + currentDir() + " · " + new Date().toLocaleTimeString("zh-CN");
       emptyEl.classList.toggle("hidden", listItems.length > 0);
       renderList();
@@ -884,14 +884,18 @@
       li.className = "item";
       var ext = it.name.split(".").pop();
       var size = it.size > 1024 ? (it.size / 1024).toFixed(1) + " KB" : it.size + " B";
+      var mine = isAdmin() || !it.authorU || it.authorU === auth.u;
+      if (!mine) li.classList.add("readonly");
       li.innerHTML =
         (isAdmin() ? '<label class="item-chk"><input type="checkbox" class="item-sel"></label>' : "") +
         '<div class="item-title">' + esc(it.name) + "</div>" +
-        '<div class="item-meta">' + esc(ext.toUpperCase()) + " · " + size + "</div>" +
+        '<div class="item-meta">' + esc(ext.toUpperCase()) + " · " + size + (mine ? "" : " · 他人内容") + "</div>" +
         '<div class="item-ops">' +
-        '<button type="button" data-act="edit">编辑</button>' +
-        '<button type="button" data-act="dl">备份</button>' +
-        '<button type="button" data-act="del" class="op-del">删除</button>' +
+        (mine
+          ? '<button type="button" data-act="edit">编辑</button>' +
+            '<button type="button" data-act="dl">备份</button>' +
+            '<button type="button" data-act="del" class="op-del">删除</button>'
+          : '<button type="button" data-act="dl">备份</button>') +
         "</div>";
       if (isAdmin()) li.classList.add("sel-mode");
       ul.appendChild(li);
@@ -979,6 +983,9 @@
       }
       updateCount();
       restoreDraft();
+      if (!isAdmin() && editing && editing.authorU && editing.authorU !== (auth && auth.u)) {
+        toast("这是他人的内容，仅可查看/备份，保存会被拒绝", true);
+      }
     }).catch(function (e) {
       toast("读取失败: " + (e.message || e), true);
       showView("list");
@@ -1372,6 +1379,10 @@
 
   function doSave() {
     if (!canWrite()) { toast("账号待审核，暂不能创作", true); return; }
+    if (editing && !isAdmin() && editing.authorU && editing.authorU !== (auth && auth.u)) {
+      toast("只能修改自己的内容", true);
+      return;
+    }
     var fname = buildFileName();
     var path = currentDir() + "/" + fname;
     var content = buildContent();
@@ -1418,6 +1429,10 @@
   }
 
   function doDelete(it) {
+    if (!isAdmin() && it.authorU && it.authorU !== (auth && auth.u)) {
+      toast("只能删除自己的内容", true);
+      return;
+    }
     var slug = it.name.replace(/\.(json|md)$/, "");
     modal("确认删除", "确定要删除 <b>" + esc(it.name) + "</b> 及其独立页面吗？\n此操作将直接提交到 GitHub，无法撤销。", "删除", function () {
       delFile(it.path, it.sha, "chore(gl-universe): 删除档案 " + it.name + " by " + (auth ? auth.u : "?")).then(function () {
