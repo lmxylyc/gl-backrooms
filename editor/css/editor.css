@@ -79,7 +79,8 @@ input, select, textarea {
   flex: none;
 }
 
-/* 文字型图标按钮(替代 emoji 图标) */.icon-btn.icon-txt {
+/* 文字型图标按钮(替代 emoji 图标) */
+.icon-btn.icon-txt {
   width: auto;
   padding: 0 9px;
   font-size: 12px;
@@ -792,3 +793,74 @@ body { background: var(--bg); color: var(--fg); }
 }
 #bar-bulk:hover:not(:disabled) { background: rgba(255, 122, 122, 0.1); }
 #bar-bulk:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ==========================================================
+   单色奢华风边框 · Luxury Frame（编辑器/创作端口）
+   ========================================================== */
+:root {
+  --lux: #ffb454;
+  --lux-strong: rgba(255, 180, 84, 0.66);
+  --lux-soft: rgba(255, 180, 84, 0.30);
+}
+
+.auth-box,
+.item,
+.admin-user,
+.modal-box,
+.preview-panel,
+.save-banner {
+  position: relative;
+  border: 1px solid var(--lux-strong);
+  outline: 1px solid var(--lux-soft);
+  outline-offset: 4px;
+  box-shadow: inset 0 0 22px rgba(255, 180, 84, 0.05);
+  transition: border-color 0.28s ease, outline-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.auth-box:hover,
+.item:hover,
+.admin-user:hover,
+.modal-box:hover,
+.preview-panel:hover {
+  border-color: var(--lux);
+  outline-color: rgba(255, 180, 84, 0.5);
+  box-shadow: inset 0 0 30px rgba(255, 180, 84, 0.09);
+}
+
+.auth-box::before,
+.item::before,
+.admin-user::before,
+.modal-box::before,
+.preview-panel::before,
+.save-banner::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  transform: rotate(45deg);
+  background: var(--bg);
+  border: 1px solid var(--lux-strong);
+  pointer-events: none;
+}
+
+.auth-box::after,
+.item::after,
+.admin-user::after,
+.modal-box::after,
+.preview-panel::after,
+.save-banner::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  transform: rotate(45deg);
+  background: var(--bg);
+  border: 1px solid var(--lux-strong);
+  pointer-events: none;
+}

@@ -1224,3 +1224,92 @@ body.theme-paper .announceContainer { background: rgba(154, 106, 37, 0.06); }
 #door-svg .door-core { fill: none; stroke: var(--jade); stroke-width: 1; opacity: 0.7; }
 #door-svg .door-dot { fill: var(--jade); opacity: 0.7; }
 @media (max-width: 1080px) { #door-svg { display: none; } }
+
+/* ==========================================================
+   单色奢华风边框 · Luxury Frame（单色香槟金）
+   应用于：档案面板 / 快速入口卡 / 公告条 / 清浊对照卡 /
+           档案库卡片 / 独立页正文 / 条目页正文
+   风格：外框 + 内衬线（outline-offset）+ 上下菱形饰，全部同一金色
+   ========================================================== */
+:root {
+  --lux: #e6b678;
+  --lux-strong: rgba(230, 182, 120, 0.66);
+  --lux-soft: rgba(230, 182, 120, 0.30);
+}
+
+.panel,
+.banner-card,
+.announceContainer,
+.duo-card,
+.arc-card,
+.e-body,
+.e-fields,
+.p-body {
+  position: relative;
+  border: 1px solid var(--lux-strong);
+  outline: 1px solid var(--lux-soft);
+  outline-offset: 4px;
+  box-shadow: inset 0 0 26px rgba(230, 182, 120, 0.05);
+  transition: border-color 0.28s ease, outline-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.panel:hover,
+.banner-card:hover,
+.announceContainer:hover,
+.duo-card:hover,
+.arc-card:hover,
+.e-body:hover,
+.e-fields:hover,
+.p-body:hover {
+  border-color: var(--lux);
+  outline-color: rgba(230, 182, 120, 0.55);
+  box-shadow: inset 0 0 34px rgba(230, 182, 120, 0.09);
+}
+
+.panel::before,
+.banner-card::before,
+.announceContainer::before,
+.duo-card::before,
+.arc-card::before,
+.e-body::before,
+.e-fields::before,
+.p-body::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  transform: rotate(45deg);
+  background: var(--bg);
+  border: 1px solid var(--lux-strong);
+  pointer-events: none;
+}
+
+.panel::after,
+.banner-card::after,
+.announceContainer::after,
+.duo-card::after,
+.arc-card::after,
+.e-body::after,
+.e-fields::after,
+.p-body::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  transform: rotate(45deg);
+  background: var(--bg);
+  border: 1px solid var(--lux-strong);
+  pointer-events: none;
+}
+
+/* 大卡片（快速入口欢迎卡）略加粗，同一色系 */
+.banner-card.welcome {
+  border-color: rgba(230, 182, 120, 0.85);
+  outline-color: rgba(230, 182, 120, 0.38);
+}
