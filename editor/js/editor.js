@@ -1903,20 +1903,23 @@
     $("#p-u").value = auth.u;
     $("#p-d").value = auth.display || "";
     $("#p-bio").value = auth.bio || "";
+    if ($("#p-avatar")) $("#p-avatar").value = auth.avatar || "";
   }
 
   function saveProfile() {
     var display = $("#p-d").value.trim();
     var bio = $("#p-bio").value.trim();
+    var avatar = $("#p-avatar") ? $("#p-avatar").value.replace(/[<>&"']/g, "").trim() : "";
     var res = $("#p-result");
     if (!display) { res.className = "s-result err"; res.textContent = "> 昵称不能为空"; return; }
     if (SERVER_MODE) {
-      apiFetch("/profile", { method: "PUT", body: JSON.stringify({ display: display, bio: bio }) }).then(function () {
+      apiFetch("/profile", { method: "PUT", body: JSON.stringify({ display: display, bio: bio, avatar: avatar }) }).then(function (j) {
         auth.display = display;
         auth.bio = bio;
+        auth.avatar = avatar;
         var mine = null;
         users.forEach(function (x) { if (x.u === auth.u) mine = x; });
-        if (mine) { mine.display = display; mine.bio = bio; }
+        if (mine) { mine.display = display; mine.bio = bio; mine.avatar = avatar; }
         $("#user-chip").innerHTML = esc(display) + ' <span class="role">[' + esc(roleLabel(auth.role)) + "]</span>";
         res.className = "s-result ok";
         res.textContent = "> 资料已更新";
@@ -1929,12 +1932,13 @@
     }
     updateUsers(function (arr) {
       arr.forEach(function (x) {
-        if (x.u === auth.u) { x.display = display; x.bio = bio; }
+        if (x.u === auth.u) { x.display = display; x.bio = bio; x.avatar = avatar; }
       });
     }, "chore(gl-universe): 更新资料 " + auth.u + " by " + auth.u).then(function () {
       auth.display = display;
       auth.bio = bio;
-      users.forEach(function (x) { if (x.u === auth.u) { x.display = display; x.bio = bio; } });
+      auth.avatar = avatar;
+      users.forEach(function (x) { if (x.u === auth.u) { x.display = display; x.bio = bio; x.avatar = avatar; } });
       $("#user-chip").innerHTML = esc(display) + ' <span class="role">[' + esc(roleLabel(auth.role)) + "]</span>";
       res.className = "s-result ok";
       res.textContent = "> 资料已更新";
