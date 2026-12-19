@@ -10,6 +10,12 @@
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
+  /* 属性上下文转义(额外转义引号, 防 meta/og 属性注入) */
+  function escAttr(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
   /* 文件名安全化 */
   function sanitize(name) {
     return String(name || "").replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
@@ -51,19 +57,26 @@
     var slug = slugOf(meta);
     var desc = String(bodyHtml || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
     var siteName = opts.siteName || "GL 层群宇宙";
+    var editParam = encodeURIComponent((meta && meta.id) || slug);
 
     return '<!DOCTYPE html>\n' +
       '<html lang="zh-CN">\n' +
       '<head>\n' +
       '<meta charset="UTF-8">\n' +
+      '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data:; connect-src \'self\' https://api.github.com https://raw.githubusercontent.com; font-src \'self\' data:; object-src \'none\'; base-uri \'self\'; form-action \'self\'">\n' +
       '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">\n' +
       '<meta name="theme-color" content="#05080a">\n' +
-      '<meta name="description" content="' + esc(desc) + '">\n' +
-      '<meta property="og:title" content="' + esc(title) + ' · ' + esc(siteName) + '">\n' +
-      '<meta property="og:description" content="' + esc(desc) + '">\n' +
+      '<meta name="description" content="' + escAttr(desc) + '">\n' +
+      '<meta property="og:title" content="' + escAttr(title) + ' · ' + escAttr(siteName) + '">\n' +
+      '<meta property="og:description" content="' + escAttr(desc) + '">\n' +
       '<meta property="og:type" content="article">\n' +
       '<title>' + esc(title) + " · " + esc(siteName) + "</title>\n" +
-      '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 32 32\'%3E%3Crect width=\'32\' height=\'32\' fill=\'%2305080a\'/%3E%3Ctext x=\'16\' y=\'23\' font-size=\'18\' text-anchor=\'middle\' fill=\'%2362d8a6\' font-family=\'monospace\'%3E%3E_%3C/text%3E%3C/svg%3E">\n' +
+      '<!-- 站标: R.O.R / GL 荧光绿标志 -->\n' +
+      '<link rel="icon" href="../favicon.ico" sizes="any">\n' +
+      '<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">\n' +
+      '<link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png">\n' +
+      '<link rel="icon" type="image/png" sizes="192x192" href="../favicon-192.png">\n' +
+      '<link rel="apple-touch-icon" href="../apple-touch-icon.png">\n' +
       '<link rel="stylesheet" href="../css/style.css?v=20261212e">\n' +
       '<style>\n' +
       /* ---- 页面专属样式 ---- */
@@ -71,6 +84,7 @@
       ".p-top a{color:var(--fg-bright);text-decoration:none;white-space:nowrap;}\n" +
       ".p-brand{letter-spacing:.18em;font-size:13px;}\n" +
       ".p-brand i{color:var(--jade);font-style:normal;margin:0 6px;opacity:.65;}\n" +
+      ".p-brand .tb-logo{height:26px;width:auto;display:block;}\n" +
       ".p-nav{display:flex;gap:2px;margin-left:14px;flex:1;}\n" +
       ".p-nav a{padding:6px 10px;color:var(--fg-dim);font-size:12px;border-radius:2px;}\n" +
       ".p-nav a:hover{color:var(--fg-bright);background:rgba(120,214,174,.05);}\n" +
@@ -117,12 +131,12 @@
       "</head>\n" +
       "<body>\n" +
       '<header class="p-top mono">\n' +
-      '<a class="p-brand" href="../index.html">R.O.R<i>/</i>GL</a>\n' +
+      '<a class="p-brand" href="../index.html" aria-label="R.O.R / GL 首页"><img class="tb-logo" src="../logo.png" width="384" height="150" alt="R.O.R / GL"></a>\n' +
       '<nav class="p-nav">\n' +
-      '<a href="../index.html#hero">概览</a>\n' +
-      '<a href="../index.html#ror">档案</a>\n' +
+      '<a href="index.html#hero">概览</a>\n' +
+      '<a href="index.html#ror">档案</a>\n' +
       '<a href="../archive.html" class="active">图书馆</a>\n' +
-      '<a href="../editor/index.html?page=' + encodeURIComponent(slug) + '">编辑本页</a>\n' +
+      '<a href="../editor/index.html?page=' + editParam + '">编辑本页</a>\n' +
       "</nav>\n" +
       '<span class="p-crumb dim">' + esc(cat) + " / " + esc(id || "") + "</span>\n" +
       "</header>\n" +
@@ -138,10 +152,15 @@
       "</main>\n" +
       '<footer class="p-foot mono">\n' +
       '<div>— EOF · ' + esc(siteName) + " 档案库 —</div>\n" +
-      '<div><a href="../archive.html">← 返回档案库</a> · <a href="../index.html">R.O.R 终端</a></div>\n' +
+      '<div><a href="../archive.html">← 返回档案库</a> · <a href="index.html">R.O.R 终端</a></div>\n' +
       "</footer>\n" +
-      '<script src="../js/siblings.js?v=20261205i"></script>\n' +
-      '<script src="../js/lux.js?v=20261212f"></script>\n' +
+      '<script src="../js/config.js?v=20261213a"></script>\n' +
+      '<script src="../js/md.js?v=20261213a"></script>\n' +
+      '<script src="../js/pagemaker.js?v=20261213a"></script>\n' +
+      '<script src="../js/catalog.js?v=20261213a"></script>\n' +
+      '<script src="../js/siblings.js?v=20261213a"></script>\n' +
+      '<script src="../js/lux.js?v=20261213a"></script>\n' +
+      '<script src="../js/chat.js?v=20261213a"></script>\n' +
       "</body>\n" +
       "</html>";
   }

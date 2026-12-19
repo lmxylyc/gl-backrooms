@@ -1,5 +1,5 @@
 /* ==========================================================
-   GL 层群宇宙 · 大厅（公开聊天室）
+   GL 层群宇宙 · 大厅（公开聊天室）v2
    游客可浏览消息；登录用户实时发言（SSE）
    ========================================================== */
 (function () {
@@ -13,6 +13,7 @@
 
   var listEl = document.getElementById("hall-msgs");
   var onlineEl = document.getElementById("hall-online");
+  var countEl = document.getElementById("hall-count");
   var inputEl = document.getElementById("hall-input");
   var barEl = document.getElementById("hall-bar");
   var guestEl = document.getElementById("hall-guest");
@@ -27,12 +28,18 @@
     var d = new Date(t || Date.now());
     return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
   }
+  function avatarImage(av) {
+    return /^(data:image\/|\/|https?:\/\/)/i.test(String(av || ""));
+  }
   function avatarHTML(u, display, avatar) {
-    if (avatar) return '<span class="hall-av">' + h(avatar) + "</span>";
+    if (avatar) {
+      if (avatarImage(avatar)) return '<img class="hav" src="' + h(avatar) + '" alt="">';
+      return '<span class="hav">' + h(avatar) + "</span>";
+    }
     var base = display || u || "?";
     var hue = 0;
     for (var i = 0; i < String(u || "").length; i++) hue = (hue * 31 + String(u).charCodeAt(i)) % 360;
-    return '<span class="hall-av" style="background:hsl(' + hue + ',42%,26%);color:#fff">' + h(String(base).slice(0, 1)) + "</span>";
+    return '<span class="hav" style="background:hsl(' + hue + ',42%,24%);color:#fff;border-color:rgba(255,255,255,.2)">' + h(String(base).slice(0, 1)) + "</span>";
   }
   function api(path, opts) {
     opts = opts || {};
@@ -56,20 +63,22 @@
     }
     listEl.innerHTML = hall.map(function (m) {
       var own = !!(me && m.from === me.u);
-      return '<div class="hall-msg">' + avatarHTML(m.from, m.display || m.from, m.avatar) +
-        '<div class="hall-mt"><div class="hall-mn mono">' + h(m.display || m.from) +
-        '<span class="hall-time">' + ts(m.ts) + "</span></div>" +
-        '<div class="hall-mx' + (own ? " own" : "") + '">' + h(m.text) + "</div></div></div>";
+      return '<div class="hmsg' + (own ? " own" : "") + '">' + avatarHTML(m.from, m.display || m.from, m.avatar) +
+        '<div class="hbody"><div class="hname mono">' + h(m.display || m.from) +
+        '<span class="htime">' + ts(m.ts) + "</span></div>" +
+        '<div class="hbubble">' + h(m.text) + "</div></div></div>";
     }).join("");
-    window.scrollTo(0, document.body.scrollHeight);
+    listEl.scrollTop = listEl.scrollHeight;
   }
 
   function renderOnline() {
     var on = members.filter(function (m) { return m.online; });
-    onlineEl.innerHTML = '<span>◈ 在线 ' + on.length + " 人</span>" +
-      on.map(function (m) {
-        return '<span class="chip mono">' + h(m.display || m.u) + "</span>";
-      }).join("");
+    onlineEl.innerHTML = on.length
+      ? on.map(function (m) {
+        return '<span class="online-chip mono"><span class="dot"></span>' + h(m.display || m.u) + "</span>";
+      }).join("")
+      : '<span class="online-none">暂无人在线</span>';
+    if (countEl) countEl.textContent = "在线 " + on.length + " 人";
   }
 
   function loadHall() {
@@ -88,16 +97,24 @@
     }).catch(function () { /* 忽略 */ });
   }
 
+  /* 去重: 发送成功的响应与 SSE 广播会带回同一条消息(同一 id),
+     发送者本地只应渲染一次 */
+  function pushOne(m) {
+    if (!m) return false;
+    if (m.id) {
+      for (var i = 0; i < hall.length; i++) if (hall[i] && hall[i].id === m.id) return false;
+    }
+    hall.push(m);
+    if (hall.length > 200) hall = hall.slice(-200);
+    return true;
+  }
+
   function send() {
     var t = (inputEl.value || "").trim();
     if (!t) return;
     inputEl.value = "";
     api("/chat/send", { method: "POST", body: JSON.stringify({ kind: "hall", text: t }) }).then(function (j) {
-      if (j && j.msg) {
-        hall.push(j.msg);
-        if (hall.length > 200) hall = hall.slice(-200);
-        render();
-      }
+      if (j && j.msg && pushOne(j.msg)) render();
     }).catch(function (e) {
       listEl.insertAdjacentHTML("beforeend", '<div class="hall-empty mono">发送失败: ' + h(e.message || e) + "</div>");
     });
@@ -115,8 +132,7 @@
       try {
         var m = JSON.parse(ev.data);
         if (m.kind !== "hall") return;
-        hall.push(m);
-        if (hall.length > 200) hall = hall.slice(-200);
+        if (!pushOne(m)) return;
         render();
       } catch (e) { /* 忽略 */ }
     });
@@ -161,7 +177,8 @@
 
     if (inputEl) {
       inputEl.addEventListener("keydown", function (e) {
-        if (e.key === "Enter") { e.preventDefault(); send(); }
+        /* 中文输入法上屏的 Enter(isComposing/229) 不发送 */
+        if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); }
       });
     }
     var sendBtn = document.getElementById("hall-send");

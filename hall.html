@@ -6,33 +6,69 @@
 <meta name="theme-color" content="#05080a">
 <meta name="description" content="GL 层群宇宙 · 大厅公共聊天室">
 <title>大厅 · GL 层群宇宙</title>
-<link rel="stylesheet" href="css/style.css?v=20261212k">
+<!-- 站标: R.O.R / GL 荧光绿标志 -->
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css?v=20261219a">
 <style>
-  .hall-wrap { max-width: 920px; margin: 0 auto; padding: calc(52px + 20px) 14px calc(70px + env(safe-area-inset-bottom, 0px)); }
-  .hall-title { font-size: 15px; color: var(--fg-bright); letter-spacing: .05em; margin-bottom: 2px; }
-  .hall-sub { font-size: 12px; color: var(--fg-dim); margin-bottom: 12px; }
-  .hall-online { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; font-size: 12px; color: var(--fg-dim); align-items: center; }
-  .hall-online .chip { border: 1px solid var(--line-soft); padding: 2px 8px; color: #9fe3c0; }
-  #hall-msgs { min-height: 50vh; }
-  .hall-msg { display: flex; gap: 8px; margin-bottom: 10px; align-items: flex-start; }
-  .hall-av { flex: none; width: 26px; height: 26px; border-radius: 50%; background: rgba(120,214,174,.15); color: #9fe3c0; text-align: center; line-height: 26px; font-size: 12px; }
-  .hall-mt { flex: 1; min-width: 0; }
-  .hall-mn { color: #9fe3c0; font-size: 12px; }
-  .hall-mn .hall-time { color: #6d8479; margin-left: 8px; font-size: 11px; }
-  .hall-mx { color: #eef7f1; font-size: 13px; line-height: 1.8; word-break: break-word; white-space: pre-wrap; }
-  .hall-mx.own { color: #e6b678; }
-  .hall-input-bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(5,8,10,.96); border-top: 1px solid var(--line-soft); padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; z-index: 200; }
-  .hall-input-bar input { flex: 1; background: rgba(255,255,255,.04); border: 1px solid var(--line); color: #eef7f1; padding: 10px 12px; font-size: 14px; border-radius: 2px; outline: none; }
-  .hall-input-bar button { background: rgba(230,182,120,.15); border: 1px solid rgba(230,182,120,.55); color: #e6b678; font-size: 14px; padding: 0 18px; cursor: pointer; border-radius: 2px; }
-  .hall-guest { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(5,8,10,.96); border-top: 1px solid var(--line-soft); padding: 14px; text-align: center; font-size: 13px; color: var(--fg-dim); z-index: 200; }
-  .hall-guest a { color: #e6b678; }
-  .hall-empty { color: #6d8479; text-align: center; padding: 40px 0; }
+  * { -webkit-tap-highlight-color: transparent; }
+  .hall-wrap { max-width: 1080px; margin: 0 auto; padding: calc(52px + 18px) 16px calc(80px + env(safe-area-inset-bottom, 0px)); }
+  .hall-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .hall-title { font-size: 16px; color: var(--fg-bright); letter-spacing: .05em; }
+  .hall-title .tag { font-size: 9.5px; letter-spacing: .18em; color: var(--amber); border: 1px solid rgba(230,182,120,.45); padding: 1px 7px; margin-left: 8px; vertical-align: 2px; }
+  .hall-sub { font-size: 12px; color: var(--fg-dim); margin-bottom: 14px; }
+  .hall-grid { display: grid; grid-template-columns: 1fr 260px; gap: 14px; align-items: start; }
+  .hall-chat { border: 1px solid rgba(230,182,120,.42); outline: 1px solid rgba(230,182,120,.16); outline-offset: 4px; background: rgba(3,6,5,.5); display: flex; flex-direction: column; min-height: 62vh; }
+  .hall-chat-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line-soft); font-size: 12px; color: var(--amber); letter-spacing: .06em; }
+  .hall-chat-head .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--jade); box-shadow: 0 0 6px rgba(98,216,166,.9); animation: hall-pulse 2.2s ease-in-out infinite; }
+  @keyframes hall-pulse { 0%,100% { opacity:.5; } 50% { opacity:1; } }
+  .hall-chat-head .count { margin-left: auto; color: var(--fg-dim); font-size: 11px; }
+  #hall-msgs { flex: 1; overflow-y: auto; padding: 16px 16px 10px; scroll-behavior: smooth; }
+  #hall-msgs::-webkit-scrollbar { width: 5px; }
+  #hall-msgs::-webkit-scrollbar-thumb { background: rgba(120,214,174,.18); }
+  .hmsg { display: flex; gap: 10px; margin-bottom: 14px; align-items: flex-start; }
+  .hmsg.own { flex-direction: row-reverse; }
+  .hav { flex: none; width: 30px; height: 30px; border-radius: 50%; background: rgba(120,214,174,.14); color: #9fe3c0; text-align: center; line-height: 30px; font-size: 13px; border: 1px solid rgba(120,214,174,.25); }
+  img.hav { object-fit: cover; display: block; }
+  .hmsg.own .hav { background: rgba(230,182,120,.14); color: var(--amber); border-color: rgba(230,182,120,.35); }
+  .hbody { max-width: 78%; min-width: 0; }
+  .hmsg.own .hbody { text-align: right; }
+  .hname { font-size: 11px; color: #9fe3c0; margin: 0 4px 3px; }
+  .hmsg.own .hname { color: var(--amber); }
+  .hname .htime { color: var(--fg-faint); margin-left: 6px; font-size: 10.5px; }
+  .hbubble { display: inline-block; text-align: left; padding: 8px 12px; font-size: 13px; line-height: 1.75; color: var(--fg-bright); background: rgba(120,214,174,.08); border: 1px solid rgba(120,214,174,.14); border-radius: 3px 12px 12px 12px; word-break: break-word; white-space: pre-wrap; max-width: 100%; }
+  .hmsg.own .hbubble { background: rgba(230,182,120,.10); border-color: rgba(230,182,120,.22); color: #f3e2c8; border-radius: 12px 3px 12px 12px; }
+  .hall-empty { color: var(--fg-dim); text-align: center; padding: 60px 0 40px; font-size: 13px; }
+  .hall-side { display: flex; flex-direction: column; gap: 12px; }
+  .side-box { border: 1px solid var(--line-soft); background: rgba(3,6,5,.4); padding: 12px 14px; }
+  .side-box .sb-title { font-size: 11px; letter-spacing: .14em; color: var(--fg-faint); border-bottom: 1px solid var(--line-soft); padding-bottom: 8px; margin-bottom: 10px; }
+  .online-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .online-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #9fe3c0; border: 1px solid var(--line-soft); padding: 3px 9px; border-radius: 12px; }
+  .online-chip .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--jade); }
+  .online-none { font-size: 12px; color: var(--fg-dim); }
+  .hall-input-bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(4,7,6,.97); border-top: 1px solid var(--line-soft); padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 200; }
+  .inbar-inner { max-width: 1080px; margin: 0 auto; display: flex; gap: 10px; }
+  .inbar-inner input { flex: 1; background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--fg-bright); padding: 11px 14px; font-size: 14px; border-radius: 2px; outline: none; transition: border-color .2s ease, box-shadow .2s ease; }
+  .inbar-inner input:focus { border-color: rgba(230,182,120,.6); box-shadow: 0 0 0 3px rgba(230,182,120,.10); }
+  .inbar-inner button { background: rgba(230,182,120,.14); border: 1px solid rgba(230,182,120,.55); color: var(--amber); font-size: 14px; padding: 0 22px; cursor: pointer; border-radius: 2px; transition: background .2s ease, box-shadow .2s ease; }
+  .inbar-inner button:hover { background: rgba(230,182,120,.24); box-shadow: 0 0 14px rgba(230,182,120,.2); }
+  .hall-guest { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(4,7,6,.97); border-top: 1px solid var(--line-soft); padding: 13px 16px; text-align: center; font-size: 13px; color: var(--fg-dim); z-index: 200; }
+  .hall-guest a { color: var(--amber); }
+  @media (max-width: 860px) {
+    .hall-grid { grid-template-columns: 1fr; }
+    .hall-side { order: -1; flex-direction: row; flex-wrap: wrap; }
+    .side-box { flex: 1; min-width: 200px; }
+    .hbody { max-width: 84%; }
+  }
 </style>
 </head>
 <body>
 
-<header id="topbar" class="mono" style="position:fixed;top:0;left:0;right:0;height:52px;background:rgba(5,8,10,.92);border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:12px;padding:0 16px;z-index:100;">
-  <a class="tb-brand" href="index.html" style="color:#eef7f1;text-decoration:none;letter-spacing:.18em;">R.O.R<i style="color:#62d8a6;font-style:normal;margin:0 6px;">/</i>GL</a>
+<header id="topbar" class="mono" style="position:fixed;top:0;left:0;right:0;height:52px;background:rgba(5,8,10,.94);border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:12px;padding:0 16px;z-index:100;">
+  <a class="tb-brand" href="index.html" aria-label="R.O.R / GL 首页"><img class="tb-logo" src="logo.png" width="384" height="150" alt="R.O.R / GL" style="height:26px;"></a>
   <nav class="mono" style="display:flex;gap:4px;font-size:12px;">
     <a href="index.html" style="color:#9fe3c0;text-decoration:none;padding:4px 8px;">概览</a>
     <a href="archive.html" style="color:#9fe3c0;text-decoration:none;padding:4px 8px;">图书馆</a>
@@ -43,20 +79,44 @@
 </header>
 
 <main class="hall-wrap">
-  <div class="hall-title mono">◈ 大厅 · 全站公共聊天室</div>
+  <div class="hall-top">
+    <div class="hall-title mono">◈ 大厅 · 公共聊天室<span class="tag">PUBLIC</span></div>
+  </div>
   <div class="hall-sub mono">游客可浏览 · 登录后即可发言 · 请勿发布敏感内容</div>
-  <div id="hall-online" class="hall-online mono"></div>
-  <div id="hall-msgs"><div class="hall-empty mono">正在接入大厅 …</div></div>
+
+  <div class="hall-grid">
+    <div class="hall-chat">
+      <div class="hall-chat-head mono"><span class="dot"></span>实时消息<span class="count" id="hall-count">在线 — 人</span></div>
+      <div id="hall-msgs"><div class="hall-empty mono">正在接入大厅 …</div></div>
+    </div>
+
+    <aside class="hall-side">
+      <div class="side-box">
+        <div class="sb-title mono">// 在线成员</div>
+        <div id="hall-online" class="online-list"><span class="online-none">加载中 …</span></div>
+      </div>
+      <div class="side-box">
+        <div class="sb-title mono">// 快捷</div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+          <a href="members.html" style="color:#9fe3c0;text-decoration:none;">▸ 成员列表 · 私信</a>
+          <a href="editor/index.html" style="color:#9fe3c0;text-decoration:none;">▸ 创作端口 · 写作</a>
+          <a href="archive.html" style="color:#9fe3c0;text-decoration:none;">▸ 档案库 · 阅读</a>
+        </div>
+      </div>
+    </aside>
+  </div>
 </main>
 
 <div id="hall-guest" class="hall-guest mono hidden">登录后即可在大厅发言 → <a href="editor/index.html">前往创作端口登录 / 注册</a></div>
 
 <div id="hall-bar" class="hall-input-bar hidden">
-  <input id="hall-input" type="text" maxlength="500" placeholder="向大厅说点什么…（回车发送）">
-  <button id="hall-send" type="button">发送</button>
+  <div class="inbar-inner">
+    <input id="hall-input" type="text" maxlength="500" placeholder="向大厅说点什么…（回车发送）">
+    <button id="hall-send" type="button">发送</button>
+  </div>
 </div>
 
-<script src="js/lux.js?v=20261212k"></script>
-<script src="js/hall.js?v=20261212k"></script>
+<script src="js/lux.js?v=20261213a"></script>
+<script src="js/hall.js?v=20261213a"></script>
 </body>
 </html>

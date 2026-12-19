@@ -6,30 +6,45 @@
 <meta name="theme-color" content="#05080a">
 <meta name="description" content="GL 层群宇宙 · 成员列表">
 <title>成员 · GL 层群宇宙</title>
-<link rel="stylesheet" href="css/style.css?v=20261212k">
+<!-- 站标: R.O.R / GL 荧光绿标志 -->
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css?v=20261219a">
 <style>
-  .mem-wrap { max-width: 860px; margin: 0 auto; padding: calc(52px + 44px) 16px 70px; }
-  .mem-head { font-size: 15px; color: var(--fg-bright); margin-bottom: 4px; letter-spacing: .04em; }
+  * { -webkit-tap-highlight-color: transparent; }
+  .mem-wrap { max-width: 920px; margin: 0 auto; padding: calc(52px + 22px) 16px 70px; }
+  .mem-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .mem-title { font-size: 16px; color: var(--fg-bright); letter-spacing: .05em; }
+  .mem-title .tag { font-size: 9.5px; letter-spacing: .18em; color: var(--amber); border: 1px solid rgba(230,182,120,.45); padding: 1px 7px; margin-left: 8px; vertical-align: 2px; }
   .mem-sub { font-size: 12px; color: var(--fg-dim); margin-bottom: 18px; }
-  .mem-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-soft); background: var(--bg-2); margin-bottom: 10px; }
-  .mem-av { flex: none; width: 38px; height: 38px; border-radius: 50%; background: rgba(120,214,174,.15); color: #9fe3c0; text-align: center; line-height: 38px; font-size: 16px; }
+  .mem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .mem-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--line-soft); background: rgba(3,6,5,.4); transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease; }
+  .mem-card:hover { border-color: rgba(230,182,120,.35); transform: translateY(-2px); box-shadow: 0 6px 22px rgba(0,0,0,.35); }
+  .mem-av { flex: none; width: 44px; height: 44px; border-radius: 50%; background: rgba(120,214,174,.14); color: #9fe3c0; text-align: center; line-height: 42px; font-size: 18px; border: 1px solid rgba(120,214,174,.3); }
+  img.mem-av { object-fit: cover; display: block; }
   .mem-main { flex: 1; min-width: 0; }
-  .mem-name { font-size: 14px; color: var(--fg-bright); }
-  .mem-role { font-size: 11px; padding: 0 6px; margin-left: 6px; }
-  .mem-role.founder { background: #e6b678; color: #04120c; }
-  .mem-role.admin { background: #ffd28a; color: #04120c; }
-  .mem-role.member { background: #62d8a6; color: #04120c; }
-  .mem-on { font-size: 11px; color: #62d8a6; margin-left: 6px; }
-  .mem-bio { font-size: 12px; color: var(--fg-dim); margin-top: 2px; white-space: pre-wrap; word-break: break-word; }
-  .mem-pm { flex: none; background: none; border: 1px solid rgba(230,182,120,.5); color: #e6b678; font-size: 12px; padding: 6px 12px; cursor: pointer; border-radius: 2px; }
-  .mem-pm:hover { border-color: #e6b678; }
-  .mem-empty { color: var(--fg-dim); text-align: center; padding: 40px 0; }
+  .mem-name { font-size: 14px; color: var(--fg-bright); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .mem-role { font-size: 10.5px; letter-spacing: .06em; padding: 1px 8px; border-radius: 10px; }
+  .mem-role.founder { background: rgba(230,182,120,.9); color: #1a1206; }
+  .mem-role.admin { background: rgba(255,210,138,.85); color: #241a08; }
+  .mem-role.member { background: rgba(98,216,166,.85); color: #04120c; }
+  .mem-on { font-size: 11px; color: var(--jade); display: inline-flex; align-items: center; gap: 4px; }
+  .mem-on::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--jade); box-shadow: 0 0 6px rgba(98,216,166,.9); }
+  .mem-bio { font-size: 12px; color: var(--fg-dim); margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+  .mem-pm { flex: none; background: none; border: 1px solid rgba(230,182,120,.45); color: var(--amber); font-size: 12px; padding: 7px 14px; cursor: pointer; border-radius: 2px; transition: background .2s ease, border-color .2s ease; }
+  .mem-pm:hover { background: rgba(230,182,120,.12); border-color: var(--amber); }
+  .mem-pm.mem-self { opacity: .45; cursor: default; border-style: dashed; }
+  .mem-pm.mem-self:hover { background: none; border-color: rgba(230,182,120,.45); }
+  .mem-empty { color: var(--fg-dim); text-align: center; padding: 50px 0; font-size: 13px; grid-column: 1 / -1; }
 </style>
 </head>
 <body>
 
-<header id="topbar" class="mono" style="position:fixed;top:0;left:0;right:0;height:52px;background:rgba(5,8,10,.92);border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:12px;padding:0 16px;z-index:100;">
-  <a class="tb-brand" href="index.html" style="color:#eef7f1;text-decoration:none;letter-spacing:.18em;">R.O.R<i style="color:#62d8a6;font-style:normal;margin:0 6px;">/</i>GL</a>
+<header id="topbar" class="mono" style="position:fixed;top:0;left:0;right:0;height:52px;background:rgba(5,8,10,.94);border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:12px;padding:0 16px;z-index:100;">
+  <a class="tb-brand" href="index.html" aria-label="R.O.R / GL 首页"><img class="tb-logo" src="logo.png" width="384" height="150" alt="R.O.R / GL" style="height:26px;"></a>
   <nav class="mono" style="display:flex;gap:4px;font-size:12px;">
     <a href="index.html" style="color:#9fe3c0;text-decoration:none;padding:4px 8px;">概览</a>
     <a href="archive.html" style="color:#9fe3c0;text-decoration:none;padding:4px 8px;">图书馆</a>
@@ -40,13 +55,15 @@
 </header>
 
 <main class="mem-wrap">
-  <div class="mem-head mono">◈ 成员列表</div>
-  <div class="mem-sub mono">站长 · 管理员 · 成员 —— 注册账号需站长审核；可点击「私信」发起一对一聊天</div>
-  <div id="mem-list"><div class="mem-empty mono">正在同步成员 …</div></div>
+  <div class="mem-head">
+    <div class="mem-title mono">◈ 成员列表<span class="tag">MEMBERS</span></div>
+  </div>
+  <div class="mem-sub mono">站长 · 管理员 · 成员 —— 注册需站长审核；点击「私信」发起一对一聊天</div>
+  <div id="mem-list" class="mem-grid"><div class="mem-empty mono">正在同步成员 …</div></div>
 </main>
 
-<script src="js/lux.js?v=20261212k"></script>
-<script src="js/chat.js?v=20261212k"></script>
-<script src="js/members.js?v=20261212k"></script>
+<script src="js/lux.js?v=20261213a"></script>
+<script src="js/chat.js?v=20261213b"></script>
+<script src="js/members.js?v=20261213b"></script>
 </body>
 </html>

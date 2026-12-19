@@ -3,8 +3,8 @@
   "users": [
     {
       "u": "mrdb",
-      "salt": "jA6zD5vs8yfKwv9L",
-      "hash": "bce8dd999fa83c93f00c1ef8b4b1d61638d9ccd0f7e5c9a64a2aeac7f27a99c0",
+      "salt": "",
+      "hash": "scrypt$279a8f1386e51995ff67d5c4142a5537$1abc02c2acabebb39d2bb04264dd8f6fb27c2389a13873d3ce0f8558c9d61c12c7170214ff8be8f570849fbe41e2b0397822ce6b7f606eccbea3571fe07c64c4",
       "display": "mrdb",
       "bio": "",
       "role": "admin",

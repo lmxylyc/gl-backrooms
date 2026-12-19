@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#05080a">
 <title>页面不存在 · GL 层群宇宙</title>
+<!-- 站标: R.O.R / GL 荧光绿标志（404 可在任意层级命中, 用绝对路径） -->
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
   html, body { margin: 0; padding: 0; min-height: 100%; background: #05080a; color: #c3d5cc;
     font: 14px/1.9 'PingFang SC','Microsoft YaHei',sans-serif; }
@@ -28,7 +34,7 @@
 <div class="box">
   <div class="mono dim">$ cat: 没有那个文件或目录</div>
   <h1>这个地址不存在</h1>
-  <div class="dim" id="hint">已为你跳到正确位置…</div>
+  <div class="dim" id="hint">正在检查链接…</div>
   <a id="go" class="btn primary" href="/">进入 R.O.R 终端 →</a>
   <a class="btn" href="/archive.html">档案库</a>
   <a class="btn" href="/editor/">创作端口</a>
@@ -38,21 +44,22 @@
 (function () {
   var p = location.pathname || "/";
   var q = location.search || "";
+  var h = location.hash || "";
   var target = "";
-  /* 兼容搬迁前的老链接: /gerenzhuye/gl-universe/... 与 /gl-universe/... 都映射到根目录 */
-  var m = p.match(/^\/gerenzhuye\/gl-universe(\/.*)?$/i) || p.match(/^\/gl-universe(\/.*)?$/i);
-  if (m) target = (m[1] || "/") + q;
+  /* 兼容搬迁前的老链接: /gerenzhuye/gl-universe/... 、/gl-universe/... 、/gl_universe/... 等 */
+  var m = p.match(/^\/(gerenzhuye\/)?gl[-_]?universe(\/.*)?$/i);
+  if (m) target = (m[2] || "/") + q + h;
   if (target) {
     document.getElementById("go").setAttribute("href", target);
     document.getElementById("hint").textContent = "正在跳转到新地址…";
     document.getElementById("p").textContent = "即将前往: " + target;
-    setTimeout(function () { location.replace(target); }, 400);
+    setTimeout(function () { location.replace(target); }, 150);
   } else {
     document.getElementById("hint").textContent = "链接可能已失效，请从下面的入口进入：";
     document.getElementById("p").textContent = "请求路径: " + p;
   }
 })();
 </script>
-  <script src="js/lux.js?v=20261212k"></script>
+  <script src="/js/lux.js?v=20261213a"></script>
 </body>
 </html>

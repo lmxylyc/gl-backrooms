@@ -22,8 +22,14 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
+  function avatarImage(av) {
+    return /^(data:image\/|\/|https?:\/\/)/i.test(String(av || ""));
+  }
   function avatarHTML(u, display, avatar) {
-    if (avatar) return '<span class="gc-av">' + h(avatar) + "</span>";
+    if (avatar) {
+      if (avatarImage(avatar)) return '<img class="gc-av" src="' + h(avatar) + '" alt="">';
+      return '<span class="gc-av">' + h(avatar) + "</span>";
+    }
     var base = display || u || "?";
     var ch = String(base).slice(0, 1);
     var hue = 0;
@@ -55,11 +61,15 @@
     var st = document.createElement("style");
     st.id = "gc-style";
     st.textContent = [
-      "#gc-btn{position:fixed;right:18px;bottom:18px;z-index:2900;width:52px;height:52px;border-radius:50%;border:1px solid rgba(230,182,120,.66);background:rgba(5,8,10,.92);color:#e6b678;font-size:20px;line-height:52px;text-align:center;cursor:pointer;box-shadow:0 0 18px rgba(230,182,120,.25);font-family:Consolas,monospace}",
+      "#gc-btn{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom, 0px));z-index:2700;width:52px;height:52px;border-radius:50%;border:1px solid rgba(230,182,120,.66);background:rgba(5,8,10,.92);color:#e6b678;font-size:20px;line-height:52px;text-align:center;cursor:pointer;box-shadow:0 0 18px rgba(230,182,120,.25);font-family:Consolas,monospace;padding:0}",
       "#gc-btn:hover{border-color:#e6b678;box-shadow:0 0 26px rgba(230,182,120,.45)}",
+      "#gc-btn:focus-visible{outline:2px solid #e6b678;outline-offset:2px}",
       "#gc-btn .gc-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px;display:none}",
-      "#gc-panel{position:fixed;right:18px;bottom:82px;z-index:2900;width:min(360px,calc(100vw - 36px));height:min(480px,calc(100vh - 120px));background:rgba(5,8,10,.97);border:1px solid rgba(230,182,120,.5);outline:1px solid rgba(230,182,120,.2);outline-offset:4px;display:none;flex-direction:column;font-family:Consolas,monospace;color:#c3d5cc;box-shadow:0 8px 40px rgba(0,0,0,.6)}",
+      "#gc-panel{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom, 0px));z-index:2900;width:min(360px,calc(100vw - 36px));height:min(480px,calc(100vh - 132px));height:min(480px,calc(100dvh - 132px));background:rgba(5,8,10,.97);border:1px solid rgba(230,182,120,.5);outline:1px solid rgba(230,182,120,.2);outline-offset:4px;display:none;flex-direction:column;font-family:Consolas,monospace;color:#c3d5cc;box-shadow:0 8px 40px rgba(0,0,0,.6)}",
       "#gc-panel.open{display:flex}",
+      /* 首页有底部终端栏(#cmdbar)时, 悬浮按钮与面板整体抬高, 避免遮挡命令行 */
+      "body.gc-cmdbar #gc-btn{bottom:calc(74px + env(safe-area-inset-bottom, 0px))}",
+      "body.gc-cmdbar #gc-panel{bottom:calc(140px + env(safe-area-inset-bottom, 0px));height:min(480px,calc(100vh - 188px));height:min(480px,calc(100dvh - 188px))}",
       "#gc-head{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid rgba(120,214,174,.12);font-size:12px;color:#e6b678}",
       "#gc-tabs{display:flex;gap:4px;margin-left:auto}",
       "#gc-tabs button{background:none;border:1px solid rgba(230,182,120,.3);color:#9fe3c0;font-size:11px;padding:3px 8px;cursor:pointer;border-radius:2px}",
@@ -70,7 +80,7 @@
       "#gc-input{flex:1;background:rgba(255,255,255,.04);border:1px solid rgba(120,214,174,.25);color:#eef7f1;font-size:12px;padding:7px 8px;border-radius:2px;outline:none}",
       "#gc-send{background:rgba(230,182,120,.15);border:1px solid rgba(230,182,120,.55);color:#e6b678;font-size:12px;padding:7px 12px;cursor:pointer;border-radius:2px}",
       ".gc-msg{display:flex;gap:6px;margin-bottom:8px;align-items:flex-start}",
-      ".gc-av{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(120,214,174,.15);display:inline-block;text-align:center;line-height:22px;font-size:11px;color:#9fe3c0}",
+      ".gc-av{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(120,214,174,.15);display:inline-block;text-align:center;line-height:22px;font-size:11px;color:#9fe3c0;object-fit:cover}",
       ".gc-mt{flex:1;min-width:0}",
       ".gc-mn{color:#9fe3c0;font-size:11px}",
       ".gc-mn .gc-time{color:#6d8479;margin-left:6px}",
@@ -90,36 +100,51 @@
   function ensureUI() {
     if (document.getElementById("gc-btn")) return;
     injectStyle();
-    var btn = document.createElement("div");
+    /* 存在底部固定栏(首页终端栏 / 大厅输入栏)时抬高悬浮按钮, 避免遮挡 */
+    if (document.getElementById("cmdbar") || document.getElementById("hall-bar")) document.body.classList.add("gc-cmdbar");
+    var btn = document.createElement("button");
     btn.id = "gc-btn";
+    btn.type = "button";
     btn.innerHTML = "◈<span class=\"gc-badge\"></span>";
     btn.title = "站内聊天";
+    btn.setAttribute("aria-label", "站内聊天");
+    btn.setAttribute("aria-expanded", "false");
     document.body.appendChild(btn);
 
     var panel = document.createElement("div");
     panel.id = "gc-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "站内聊天面板");
     panel.innerHTML =
       '<div id="gc-head">◈ 通讯<div id="gc-tabs">' +
       '<button type="button" data-v="hall" class="active">大厅</button>' +
       '<button type="button" data-v="pm">私信</button>' +
       '</div><button id="gc-close" type="button" aria-label="关闭">×</button></div>' +
       '<div id="gc-body"></div>' +
-      '<div id="gc-foot"><input id="gc-input" type="text" maxlength="500" placeholder="输入消息，回车发送"><button id="gc-send" type="button">发送</button></div>';
+      '<div id="gc-foot"><input id="gc-input" type="text" maxlength="500" placeholder="输入消息，回车发送" enterkeyhint="send"><button id="gc-send" type="button">发送</button></div>';
     document.body.appendChild(panel);
 
     btn.addEventListener("click", toggle);
     document.getElementById("gc-close").addEventListener("click", toggle);
     document.getElementById("gc-send").addEventListener("click", sendCurrent);
     document.getElementById("gc-input").addEventListener("keydown", function (e) {
-      if (e.key === "Enter") { e.preventDefault(); sendCurrent(); }
+      /* 中文输入法上屏的 Enter(isComposing/229) 不发送 */
+      if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendCurrent(); }
     });
     panel.addEventListener("click", function (e) {
       var tab = e.target.closest ? e.target.closest("[data-v]") : null;
-      if (tab) { view = tab.dataset.v; render(); return; }
+      if (tab) { view = tab.dataset.v; if (view === "pm") refreshMembers(); render(); return; }
       var item = e.target.closest ? e.target.closest(".gc-pmitem") : null;
       if (item) { peer = item.dataset.u || ""; if (peer) { loadPM(peer); } render(); return; }
       var back = e.target.closest ? e.target.closest(".gc-back") : null;
       if (back) { peer = ""; render(); return; }
+    });
+    /* Esc 关闭面板(焦点不在输入框时也生效), 焦点还给悬浮按钮 */
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape" || !panelOpen) return;
+      toggle();
+      var b = document.getElementById("gc-btn");
+      if (b) { try { b.focus(); } catch (e2) { /* 忽略 */ } }
     });
   }
 
@@ -127,11 +152,21 @@
     var panel = document.getElementById("gc-panel");
     panelOpen = !panelOpen;
     panel.classList.toggle("open", panelOpen);
+    var btn = document.getElementById("gc-btn");
     if (panelOpen) {
+      if (btn) btn.setAttribute("aria-expanded", "true");
       unread = 0;
       updateBadge();
-      if (view === "hall") loadHall(); else render();
+      if (view === "hall") loadHall();
+      else refreshMembers(); /* 打开时刷新在线成员, 避免显示过期列表 */
       render();
+      var foot = document.getElementById("gc-foot");
+      var inp = document.getElementById("gc-input");
+      if (foot && foot.style.display !== "none" && inp) {
+        try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); }
+      }
+    } else if (btn) {
+      btn.setAttribute("aria-expanded", "false");
     }
   }
 
@@ -142,13 +177,23 @@
     b.textContent = unread > 99 ? "99+" : String(unread);
   }
 
+  function msgExistsIn(list, id) {
+    if (!id) return false;
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return true;
+    return false;
+  }
+  /* 去重: 发送成功的响应和 SSE 广播会带回同一条消息(同一个 id),
+     发送者本地只应渲染一次 */
   function pushMsg(m) {
+    if (!m) return;
     if (m.kind === "hall") {
+      if (msgExistsIn(hall, m.id)) return;
       hall.push(m);
       if (hall.length > 300) hall = hall.slice(-300);
     } else {
       var other = m.from === me.u ? m.to : m.from;
       if (!pm[other]) pm[other] = [];
+      if (msgExistsIn(pm[other], m.id)) return;
       pm[other].push(m);
       if (pm[other].length > 300) pm[other] = pm[other].slice(-300);
     }
@@ -296,6 +341,7 @@
   window.GLChat = {
     openPM: function (u) {
       if (!me) { location.href = "editor/index.html"; return; }
+      if (me && u === me.u) return; /* 不给自己发私信 */
       peer = u;
       view = "pm";
       loadPM(u);

@@ -9,8 +9,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="R.O.R 创作端口 · GL 层群宇宙协作编辑系统">
 <title>R.O.R 创作端口 · GL 协作编辑 v3.0</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23010402'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%2335e07a' font-family='monospace'%3E%3E_%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/editor.css?v=20261212k">
+<!-- 站标: R.O.R / GL 荧光绿标志 -->
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../favicon-192.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="css/editor.css?v=20261213a">
 </head>
 <body>
 
@@ -19,7 +24,7 @@
   <a class="tb-home mono" href="../index.html">[←] 主站</a>
   <a class="tb-home mono" href="../archive.html">档案库</a>
   <span class="tb-title mono">创作端口</span>
-  <span id="user-chip" class="user-chip mono"></span>
+  <span id="user-chip" class="user-chip mono" role="button" tabindex="0" aria-label="我的资料"></span>
   <button id="btn-admin" type="button" class="icon-btn icon-txt hidden" aria-label="管理后台" title="管理后台">[设置]</button>
   <button id="btn-logout" type="button" class="icon-btn icon-txt" aria-label="退出登录" title="退出登录">[退出]</button>
 </header>
@@ -27,7 +32,7 @@
 <!-- ============ 登录/注册视图 ============ -->
 <main id="view-auth" class="view">
   <div class="auth-box">
-    <div class="auth-brand mono">R.O.R <span class="cursor-blink">_</span></div>
+    <div class="auth-brand mono"><img src="../logo.png" width="384" height="150" alt="R.O.R / GL" style="display:block;height:52px;width:auto;max-width:100%;filter:drop-shadow(0 0 10px rgba(163,240,55,.28));"></div>
     <div class="auth-sub mono dim">创作端口 · GL 层群宇宙协作编辑 · build 20261205h</div>
     <div id="auth-status" class="auth-status mono dim">> 正在接入档案库 ...</div>
 
@@ -56,6 +61,34 @@
         <div class="fhelp mono dim">点击图片或 [↻] 刷新；验证码 5 分钟内有效</div>
       </div>
       <button id="a-login" type="submit" class="btn btn-primary mono btn-block">登 录</button>
+      <button id="a-forgot-link" type="button" class="btn btn-ghost mono btn-block" style="margin-top:10px">忘记密码？</button>
+    </form>
+
+    <!-- 忘记密码（邮箱验证码重置） -->
+    <form id="form-forgot" class="form hidden" novalidate>
+      <div class="auth-sub mono dim">> 通过绑定邮箱重置密码（需账号已绑定并验证邮箱；未绑定请让站长在后台重置）</div>
+      <div class="fgroup">
+        <label class="flabel mono" for="fg-u">用户名</label>
+        <input id="fg-u" class="finput mono" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="你的账号">
+      </div>
+      <div class="fgroup">
+        <label class="flabel mono" for="fg-email">绑定邮箱</label>
+        <input id="fg-email" class="finput mono" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com">
+      </div>
+      <div class="btn-row" style="margin-bottom:12px">
+        <button id="fg-send" type="button" class="btn btn-ghost mono">发送重置验证码</button>
+      </div>
+      <div class="fgroup">
+        <label class="flabel mono" for="fg-code">验证码（6 位）</label>
+        <input id="fg-code" class="finput mono" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="邮件中的 6 位数字">
+      </div>
+      <div class="fgroup">
+        <label class="flabel mono" for="fg-p">新密码（至少 6 位）</label>
+        <input id="fg-p" class="finput mono" type="password" autocomplete="new-password" placeholder="••••••••">
+      </div>
+      <button id="fg-reset" type="submit" class="btn btn-primary mono btn-block">重置密码并登录</button>
+      <button id="fg-back" type="button" class="btn btn-ghost mono btn-block" style="margin-top:10px">[←] 返回登录</button>
+      <div id="fg-result" class="s-result mono"></div>
     </form>
 
     <!-- 注册 -->
@@ -126,6 +159,8 @@
 
 <!-- ============ 列表视图 ============ -->
 <main id="view-list" class="view hidden">
+  <!-- 保存成功横幅放在列表视图顶部: 保存后切回列表时可见「已保存 + 打开页面」 -->
+  <div id="save-banner" class="save-banner mono hidden"></div>
   <div class="tabs mono" role="tablist">
     <button type="button" class="tab active" data-mode="archives">档案卡片</button>
     <button type="button" class="tab" data-mode="docs">长文档</button>
@@ -143,8 +178,6 @@
     <span id="edit-title" class="edit-title mono"></span>
     <button id="btn-dl" type="button" class="head-btn mono" title="下载备份到本地">[↓] 备份</button>
   </div>
-
-  <div id="save-banner" class="save-banner mono hidden"></div>
 
   <!-- 档案卡片表单 -->
   <form id="form-archive" class="form hidden" novalidate>
@@ -297,8 +330,22 @@
       <input id="p-u" class="finput mono" type="text" disabled>
     </div>
     <div class="fgroup">
-      <label class="flabel mono" for="p-avatar">头像（表情或 1–8 个字符，如 🐉）</label>
-      <input id="p-avatar" class="finput mono" type="text" maxlength="8" placeholder="例如 🐉 或 静">
+      <label class="flabel mono">头像</label>
+      <div class="avatar-edit">
+        <span id="p-avatar-preview" class="avatar-preview" aria-hidden="true"></span>
+        <div class="avatar-edit-main">
+          <div class="btn-row">
+            <button id="p-avatar-upload" type="button" class="btn btn-ghost mono">上传图片</button>
+            <button id="p-avatar-clear" type="button" class="btn btn-ghost mono">移除</button>
+          </div>
+          <div class="fhelp mono dim">自动裁剪为正方形并压缩后上传；支持 JPG / PNG / WebP / GIF。</div>
+        </div>
+        <input id="p-avatar-file" class="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+      </div>
+    </div>
+    <div class="fgroup">
+      <label class="flabel mono" for="p-avatar">文字头像（表情，最多 8 个字符；上传图片后此项会被覆盖）</label>
+      <input id="p-avatar" class="finput mono" type="text" maxlength="8" placeholder="例如 🐉 或 静（留空则显示昵称首字）">
     </div>
     <div class="fgroup">
       <label class="flabel mono" for="p-d">昵称</label>
@@ -307,6 +354,18 @@
     <div class="fgroup">
       <label class="flabel mono" for="p-bio">简介</label>
       <textarea id="p-bio" class="finput farea" rows="3" placeholder="一句话介绍自己……"></textarea>
+    </div>
+    <div class="fgroup">
+      <label class="flabel mono">绑定邮箱</label>
+      <div id="p-email-status" class="fhelp mono dim">未绑定</div>
+      <input id="p-email" class="finput mono" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com" style="margin:6px 0">
+      <div class="btn-row">
+        <button id="p-email-send" type="button" class="btn btn-ghost mono">发送验证码</button>
+        <input id="p-email-code" class="finput mono" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 位验证码" style="max-width:150px">
+        <button id="p-email-bind" type="button" class="btn btn-primary mono">绑定</button>
+        <button id="p-email-unbind" type="button" class="btn btn-ghost mono">解绑</button>
+      </div>
+      <div class="fhelp mono dim">用途：忘记密码时通过邮箱验证码重置；邮箱仅对站长可见。未配置邮件服务时该功能自动停用。</div>
     </div>
     <div class="btn-row">
       <button id="p-save" type="button" class="btn btn-primary mono">保存</button>
@@ -330,7 +389,7 @@
   <div class="modal-box mono">
     <div id="modal-title" class="modal-title"></div>
     <div id="modal-msg" class="modal-msg"></div>
-    <input id="modal-input" class="finput mono hidden" type="password" autocomplete="off" placeholder="输入新密码">
+    <input id="modal-input" class="finput mono hidden" type="password" autocomplete="off" placeholder="输入新密码" enterkeyhint="done">
     <div class="modal-actions">
       <button id="modal-cancel" type="button" class="btn btn-ghost">取消</button>
       <button id="modal-ok" type="button" class="btn btn-primary">确认</button>
@@ -340,8 +399,8 @@
 
 <script src="../js/config.js?v=20261212k"></script>
 <script src="../js/sha256.js?v=20261212k"></script>
-<script src="../js/md.js?v=20261212k"></script>
-<script src="../js/pagemaker.js?v=20261212k"></script>
-<script src="js/editor.js?v=20261212k"></script>
+<script src="../js/md.js?v=20261213a"></script>
+<script src="../js/pagemaker.js?v=20261213a"></script>
+<script src="js/editor.js?v=20261213b"></script>
 </body>
 </html>

@@ -355,6 +355,7 @@ textarea.farea { resize: vertical; line-height: 1.7; }
   background: var(--bg-2);
   cursor: pointer;
 }
+.bar-btn:disabled { opacity: 0.4; cursor: default; }
 .bar-btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: bold; }
 .bar-btn:active { background: var(--line-dim); }
 .bar-btn.primary:active { background: var(--fg-bright); }
@@ -403,7 +404,7 @@ body.kb-open #toast { bottom: 20px; }
   padding: 18px;
 }
 .modal-title { font-size: 16px; color: var(--fg-bright); margin-bottom: 8px; }
-.modal-msg { font-size: 13px; line-height: 1.8; color: var(--fg); word-break: break-all; margin-bottom: 16px; }
+.modal-msg { font-size: 13px; line-height: 1.8; color: var(--fg); word-break: break-all; white-space: pre-wrap; margin-bottom: 16px; }
 .modal-actions { display: flex; gap: 10px; }
 .modal-actions .btn { flex: 1; min-height: 46px; }
 
@@ -428,8 +429,39 @@ body.kb-open #toast { bottom: 20px; }
   overflow: hidden;
   text-overflow: ellipsis;
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  cursor: pointer;
+  user-select: none;
+  background: none;
+  text-align: left;
 }
+.user-chip:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .user-chip .role { color: var(--amber); }
+.user-chip .chip-av { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; vertical-align: -3px; margin-right: 4px; }
+
+/* ---- 我的资料 · 头像上传 ---- */
+.avatar-edit { display: flex; align-items: center; gap: 14px; margin: 6px 0 2px; }
+.avatar-preview {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(53, 224, 122, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--fg-bright);
+  font-size: 24px;
+  line-height: 1;
+}
+.avatar-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-edit-main { flex: 1; min-width: 0; }
+.avatar-edit-main .btn { min-height: 44px; padding: 0 14px; }
+.admin-user .au-av { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; vertical-align: -6px; margin-right: 5px; }
 
 /* ---- 登录/注册 ---- */
 .auth-box {
@@ -508,20 +540,22 @@ body.kb-open #toast { bottom: 20px; }
 .au-ops button {
   flex: 1;
   min-width: 90px;
-  min-height: 42px;
+  min-height: 46px;
   font-size: 13px;
   background: none;
   border: 1px solid var(--line);
   border-radius: 0;
   cursor: pointer;
 }
+.au-ops button:disabled { opacity: 0.4; cursor: default; }
+.au-ops select:disabled { opacity: 0.5; }
 .au-ops button:active { background: var(--line-dim); }
 .au-ops .au-ok { color: var(--fg-bright); border-color: var(--fg); }
 .au-ops .au-del { color: var(--red); border-color: rgba(255, 93, 93, 0.5); }
 .au-ops select {
   flex: 1;
   min-width: 90px;
-  min-height: 42px;
+  min-height: 46px;
   font-size: 13px;
   background: var(--bg-2);
   color: var(--fg);

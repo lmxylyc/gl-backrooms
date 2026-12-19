@@ -1,0 +1,324 @@
+/* ==========================================================
+   GL 层群宇宙 · wiki 页面样式（/分类:页面名、/分类:index）
+   ----------------------------------------------------------
+   刻意沿用站点原有终端风：变量、字体、顶栏、正文样式都来自
+   css/style.css 与 entry.html 内联样式，这里只补齐
+   「分类清单 / 页内创建表单 / 提示块」这几件新部件。
+   ========================================================== */
+
+main.entry-wrap {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: calc(56px + 34px + env(safe-area-inset-top, 0px)) clamp(16px, 5vw, 40px) 70px;
+}
+
+/* ---------------- 与 entry.html 同款：面包屑 / 抬头 / 字段 / 正文 / 上下篇 ---------------- */
+.e-crumb { font-size: 11px; letter-spacing: 0.1em; color: var(--fg-faint); margin-bottom: 14px; }
+.e-crumb a { color: var(--fg-dim); }
+.e-crumb a:hover { color: var(--jade); }
+
+.e-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.e-id { font-size: 11px; letter-spacing: 0.08em; color: var(--amber); border: 1px solid rgba(230, 182, 120, 0.28); border-radius: 2px; padding: 0 7px; }
+.e-cat { font-size: 11px; color: #04120c; background: var(--jade); border-radius: 2px; padding: 0 7px; }
+.e-title { font-family: var(--serif); font-weight: 600; font-size: clamp(22px, 3vw, 32px); line-height: 1.35; color: var(--fg-bright); margin: 6px 0 10px; }
+.e-meta { font-size: 11.5px; color: var(--fg-faint); letter-spacing: 0.04em; margin-bottom: 18px; }
+
+.e-fields { margin: 0 0 20px; }
+.e-fields div { padding: 6px 0; border-bottom: 1px dotted var(--line-soft); font-size: 12.5px; }
+.e-k { color: var(--fg-dim); }
+.e-v { white-space: pre-wrap; word-break: break-word; }
+
+.e-body { font-size: 14px; line-height: 1.95; word-break: break-word; }
+.e-body h2, .e-body h3, .e-body h4 { font-family: var(--serif); font-weight: 600; color: var(--fg-bright); margin: 1.2em 0 0.5em; }
+.e-body h2 { font-size: 19px; border-bottom: 1px solid var(--line-soft); padding-bottom: 7px; }
+.e-body code { border: 1px solid var(--line-soft); border-radius: 2px; padding: 0 4px; color: var(--amber); font-size: 12.5px; }
+.e-body pre { background: #03060a; border: 1px solid var(--line-soft); border-radius: 3px; padding: 12px; overflow-x: auto; }
+.e-body blockquote { border-left: 2px solid var(--jade); padding: 2px 14px; color: var(--fg-dim); margin: 12px 0; }
+.e-body table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.e-body th, .e-body td { border: 1px solid var(--line-soft); padding: 7px 10px; text-align: left; }
+.e-body a { color: var(--jade); text-decoration: underline; }
+
+.e-sibs { display: flex; justify-content: space-between; gap: 12px; margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--line-soft); font-size: 12px; }
+.e-sibs a, .e-sibs span { flex: 1; padding: 8px 12px; border: 1px solid var(--line-soft); border-radius: 3px; text-decoration: none; color: var(--fg-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.e-sibs a:hover { border-color: var(--line); color: var(--jade); }
+.e-sibs .next { text-align: right; }
+.e-sibs .none { color: var(--fg-faint); border-style: dashed; }
+
+.e-err { border: 1px solid rgba(255, 122, 122, 0.3); color: var(--red); padding: 16px 18px; border-radius: 3px; font-size: 12.5px; white-space: pre-wrap; }
+
+/* 小屏顶栏快捷入口（与 entry.html 一致） */
+.e-mnav { margin-left: auto; display: none; gap: 2px; font-size: 12px; white-space: nowrap; }
+.e-mnav a { color: var(--fg-dim); text-decoration: none; padding: 6px 8px; }
+.e-mnav a:hover { color: var(--jade); }
+
+/* ---------------- 分类清单（/分类:index） ---------------- */
+.w-list { margin: 0 0 22px; border-top: 1px solid var(--line-soft); }
+.w-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--line-soft);
+  text-decoration: none;
+  color: var(--fg);
+  transition: background 0.15s ease, padding-left 0.15s ease;
+}
+.w-item:hover { background: var(--line-soft); padding-left: 8px; }
+.w-item-id {
+  flex: 0 0 auto;
+  min-width: 84px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+}
+.w-item-title { flex: 1; font-size: 13.5px; color: var(--fg-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-item-meta { flex: 0 0 auto; font-size: 10.5px; color: var(--fg-faint); letter-spacing: 0.04em; }
+
+.w-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+.w-cat {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 2px;
+  color: var(--fg-dim);
+  text-decoration: none;
+}
+.w-cat:hover { border-color: var(--line); color: var(--jade); }
+.w-cat.active { border-color: var(--jade); color: var(--jade); border-style: dashed; }
+
+/* ---------------- 提示块 ---------------- */
+.w-hint, .w-note, .w-needlogin, .w-editbar {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-left: 2px solid var(--jade);
+  background: var(--line-soft);
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--fg-dim);
+}
+.w-needlogin a, .w-editbar a { color: var(--jade); }
+.w-note code, .w-hint code {
+  border: 1px solid var(--line-soft);
+  border-radius: 2px;
+  padding: 0 4px;
+  color: var(--amber);
+}
+
+/* ---------------- 页内直接写（未创建页面上的表单） ---------------- */
+.w-form { margin: 22px 0 0; }
+.w-field { display: block; margin: 0 0 16px; }
+.w-field > span {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--fg-dim);
+  margin-bottom: 6px;
+}
+.w-field input[type="text"],
+.w-field select,
+.w-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--fg-bright);
+  padding: 9px 12px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.w-field textarea { resize: vertical; min-height: 11em; }
+.w-field input[type="text"]:focus,
+.w-field select:focus,
+.w-field textarea:focus {
+  outline: none;
+  border-color: var(--jade);
+}
+.w-form-act { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.w-btn {
+  background: var(--jade);
+  border: 1px solid var(--jade);
+  border-radius: var(--radius);
+  color: #04120c;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  letter-spacing: 0.12em;
+  padding: 9px 22px;
+  cursor: pointer;
+}
+.w-btn:hover { filter: brightness(1.08); }
+.w-btn[disabled] { opacity: 0.55; cursor: default; }
+.w-msg { font-size: 11.5px; color: var(--amber); }
+.w-msg.wiki-msg-ok { color: var(--jade); }
+
+/* ---------------- 页面操作条（= Wikidot 的 page options） ---------------- */
+.w-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11.5px;
+}
+.w-actions a {
+  padding: 4px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 2px;
+  color: var(--fg-dim);
+  text-decoration: none;
+  letter-spacing: 0.06em;
+}
+.w-actions a:hover { border-color: var(--line); color: var(--jade); }
+.w-actions a.w-act-edit { border-color: var(--jade); color: var(--jade); }
+.w-actions a.w-act-danger:hover { border-color: rgba(255, 122, 122, 0.5); color: var(--red); }
+
+/* ---------------- 编辑器的预览区 / 源码区 ---------------- */
+.w-preview {
+  margin: 20px 0 0;
+  padding: 14px 18px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.95;
+}
+.w-preview h2, .w-preview h3 { font-family: var(--serif); color: var(--fg-bright); margin: 1em 0 0.5em; }
+.w-preview code { border: 1px solid var(--line-soft); border-radius: 2px; padding: 0 4px; color: var(--amber); }
+.w-preview blockquote { border-left: 2px solid var(--jade); padding: 2px 14px; color: var(--fg-dim); }
+.w-preview table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.w-preview th, .w-preview td { border: 1px solid var(--line-soft); padding: 6px 10px; text-align: left; }
+.w-preview a { color: var(--jade); }
+
+.w-pre {
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  background: #03060a;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--fg);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 历史版本里当前查看的那一条 */
+.w-item-dead { opacity: 0.6; }
+.w-item-cur { background: var(--line-soft); }
+.w-hist-view { margin-top: 26px; }
+.w-hist-view .e-title { margin-top: 10px; }
+
+.w-btn-ghost { background: none; color: var(--fg-dim); border-color: var(--line); }.w-btn-ghost:hover { color: var(--jade); border-color: var(--jade); filter: none; }
+.w-btn-danger { background: none; color: var(--red); border-color: rgba(255, 122, 122, 0.45); }
+.w-btn-danger:hover { background: rgba(255, 122, 122, 0.12); filter: none; }
+
+/* ---------------- 页面评分（Wikidot 的 rate 模块） ---------------- */
+.w-rate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 18px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+.w-rate-score {
+  font-family: var(--mono);
+  font-size: 16px;
+  color: var(--jade);
+  letter-spacing: 0.04em;
+}
+.w-rate-votes { color: var(--fg-faint); font-size: 11.5px; }
+.w-rate-btn {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--fg-dim);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.w-rate-btn:hover { border-color: var(--jade); color: var(--jade); }
+.w-rate-btn.on { border-color: var(--jade); color: var(--jade); background: var(--line-soft); }
+.w-rate-btn[disabled] { opacity: 0.5; cursor: default; }
+.w-rate-mine { font-size: 11.5px; color: var(--fg-faint); }
+
+/* ---------------- 页面讨论（评论串） ---------------- */
+.w-cmts { margin: 0 0 6px; }
+.w-cmts-sub { margin: 8px 0 0 18px; padding-left: 12px; border-left: 1px dashed var(--line-soft); }
+.w-cmt {
+  padding: 10px 0;
+  border-bottom: 1px dotted var(--line-soft);
+  font-size: 13px;
+}
+.w-cmts-sub .w-cmt { border-bottom: none; padding: 8px 0; }
+.w-cmt-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.w-cmt-head b { color: var(--fg-bright); font-weight: 600; font-size: 12.5px; }
+.w-cmt-time { font-size: 10.5px; color: var(--fg-faint); letter-spacing: 0.04em; }
+.w-cmt-body { font-size: 13px; line-height: 1.85; color: var(--fg); word-break: break-word; }
+.w-cmt-body p { margin: 0 0 6px; }
+.w-cmt-body code { border: 1px solid var(--line-soft); border-radius: 2px; padding: 0 4px; color: var(--amber); }
+.w-cmt-body blockquote { border-left: 2px solid var(--jade); padding: 2px 12px; color: var(--fg-dim); margin: 8px 0; }
+.w-cmt-act { margin-top: 6px; display: flex; gap: 10px; }
+.w-cmt-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--fg-faint);
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.w-cmt-link:hover { color: var(--jade); }
+.w-cmt-del:hover { color: var(--red); }
+.w-reply-to { font-style: normal; color: var(--amber); font-size: 11px; }
+
+/* ---------------- wiki 链接 [[[页面名]]] ---------------- */
+.w-wikilink { color: var(--jade); text-decoration: underline; text-underline-offset: 2px; }
+.w-wikilink-new {
+  color: var(--amber);
+  border-bottom: 1px dashed var(--amber);
+  text-decoration: none;
+}
+.w-wikilink-new:hover { color: var(--fg-bright); border-bottom-style: solid; }
+.w-preview .w-wikilink { color: var(--jade); }
+
+/* 搜索表单一行排开 */
+.w-search { margin: 12px 0 22px; }
+.w-search .w-field { max-width: 420px; }
+
+/* 打印视图：不要顶栏那一条 */
+body.wiki-bare main.entry-wrap { padding-top: 46px; }
+
+/* ---------------- 同分类其他页面 ---------------- */
+.w-more { margin-top: 30px; }
+.w-more-head {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--fg-faint);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+  margin-bottom: 6px;
+}
+
+@media (max-width: 860px) {
+  main.entry-wrap { padding: calc(52px + 22px + env(safe-area-inset-top, 0px)) 15px 50px; }
+}
+@media (max-width: 1080px) {
+  .e-mnav { display: flex; }
+}
+@media (max-width: 620px) {
+  .w-item { flex-wrap: wrap; }
+  .w-item-title { flex: 1 1 100%; white-space: normal; }
+}

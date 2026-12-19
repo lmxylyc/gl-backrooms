@@ -7,10 +7,15 @@
 <meta name="theme-color" content="#05080a">
 <meta name="description" content="GL 层群宇宙 · 单条档案">
 <title>档案 · GL 层群宇宙</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2305080a'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%2362d8a6' font-family='monospace'%3E%3E_%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=20261212k">
+<!-- 站标: R.O.R / GL 荧光绿标志 -->
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css?v=20261219a">
 <style>
-  main.entry-wrap { max-width: 820px; margin: 0 auto; padding: calc(56px + 34px) clamp(16px, 5vw, 40px) 70px; }
+  main.entry-wrap { max-width: 820px; margin: 0 auto; padding: calc(56px + 34px + env(safe-area-inset-top, 0px)) clamp(16px, 5vw, 40px) 70px; }
   .e-crumb { font-size: 11px; letter-spacing: 0.1em; color: var(--fg-faint); margin-bottom: 14px; }
   .e-crumb a { color: var(--fg-dim); }
   .e-crumb a:hover { color: var(--jade); }
@@ -38,20 +43,32 @@
   .e-sibs .next { text-align: right; }
   .e-sibs .none { color: var(--fg-faint); border-style: dashed; }
   .e-err { border: 1px solid rgba(255,122,122,.3); color: var(--red); padding: 16px 18px; border-radius: 3px; font-size: 12.5px; white-space: pre-wrap; }
-  @media (max-width: 760px) {
-    main.entry-wrap { padding: calc(52px + 22px) 15px 50px; }
+  /* 小屏顶栏: 主站导航折叠后仍保留线性入口 */
+  .e-mnav { margin-left: auto; display: none; gap: 2px; font-size: 12px; white-space: nowrap; }
+  .e-mnav a { color: var(--fg-dim); text-decoration: none; padding: 6px 8px; }
+  .e-mnav a:hover { color: var(--jade); }
+  @media (max-width: 860px) {
+    main.entry-wrap { padding: calc(52px + 22px + env(safe-area-inset-top, 0px)) 15px 50px; }
+  }
+  @media (max-width: 1080px) {
+    .e-mnav { display: flex; }
   }
 </style>
 </head>
 <body>
 
 <header id="topbar" class="mono">
-  <a class="tb-brand" href="index.html">R.O.R<i>/</i>GL</a>
+  <a class="tb-brand" href="index.html" aria-label="R.O.R / GL 首页"><img class="tb-logo" src="logo.png" width="384" height="150" alt="R.O.R / GL"></a>
   <nav id="topnav">
     <div class="tn-item"><a href="index.html#hero">概览</a></div>
     <div class="tn-item"><a href="index.html#ror">档案</a></div>
     <div class="tn-item"><a href="archive.html">图书馆</a></div>
     <div class="tn-item"><a href="editor/index.html">创作</a></div>
+  </nav>
+  <nav class="e-mnav" aria-label="快捷入口">
+    <a href="archive.html">图书馆</a>
+    <a href="editor/index.html">创作</a>
+    <a href="hall.html">大厅</a>
   </nav>
   <span class="tb-ver">entry</span>
 </header>
@@ -64,10 +81,11 @@
 </main>
 
 <script src="js/config.js?v=20261212k"></script>
-<script src="js/md.js?v=20261212k"></script>
-<script src="js/pagemaker.js?v=20261212k"></script>
-<script src="js/entry.js?v=20261212k"></script>
-  <script src="js/lux.js?v=20261212k"></script>
-  <script src="js/chat.js?v=20261212k"></script>
+<script src="js/md.js?v=20261213a"></script>
+<script src="js/pagemaker.js?v=20261213a"></script>
+<script src="js/catalog.js?v=20261213a"></script>
+<script src="js/entry.js?v=20261213a"></script>
+  <script src="js/lux.js?v=20261213a"></script>
+  <script src="js/chat.js?v=20261213b"></script>
 </body>
 </html>

@@ -15,27 +15,52 @@
   }
 
   /* URL 安全校验: 仅允许 http/https/mailto/锚点/站内相对路径,
-     禁止 javascript: data: vbscript: 等可执行协议(防存储型 XSS) */
+     禁止 javascript: data: vbscript: 等可执行协议(防存储型 XSS); 拒绝协议相对(//)外链 */
   function safeUrl(u) {
     var t = String(u == null ? "" : u).trim();
     if (!t) return "";
+    if (t.indexOf("//") === 0) return ""; /* 协议相对, 按外链拒绝 */
     if (/^(https?:|mailto:)/i.test(t)) return t;
     if (t.charAt(0) === "#" || t.charAt(0) === "/") return t;
     if (/^[a-z][a-z0-9+.-]*:/i.test(t)) return ""; /* 其他协议一律拒绝 */
     return t; /* 相对路径 */
   }
 
-  /* 行内格式: 链接 / 行内代码 / 加粗 / 斜体 */
+  /* 行内格式: 先抽出「行内代码 / 图片」为占位符, 其余规则处理完再回填,
+     避免 `**x**` 在代码里被二次格式化 */
+  var phInline = [];
   function inline(s) {
+    phInline = [];
     s = esc(s);
+    /* Wikidot 的 wiki 链接：[[[页面名]]] / [[[页面名 | 显示文字]]]
+       目标页不存在时加 w-wikilink-new（服务端渲染时判断，这里先按链接输出） */
+    s = s.replace(/\[\[\[([^\]|]+)(?:\s*\|\s*([^\]]+))?\]\]\]/g, function (m, target, label) {
+      var t = String(target).trim();
+      if (!t) return m;
+      var href = "/" + encodeURIComponent(t).replace(/%3A/gi, ":").replace(/%2F/gi, "/");
+      return '<a class="w-wikilink" href="' + esc(href).replace(/"/g, "&quot;") + '">' + (label ? label : t) + "</a>";
+    });
+    s = s.replace(/`([^`]+)`/g, function (m, c) {
+      phInline.push("<code>" + c + "</code>");
+      return "\u0001C" + (phInline.length - 1) + "\u0001";
+    });
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, alt, href) {
+      var u = safeUrl(href);
+      if (!u || u.charAt(0) === "#") return esc(alt || "");
+      phInline.push('<img src="' + esc(u) + '" alt="' + esc(alt) + '" loading="lazy">');
+      return "\u0001I" + (phInline.length - 1) + "\u0001";
+    });
     s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, label, href) {
       var u = safeUrl(href);
-      if (!u) return esc(label); /* 危险协议: 降级为纯文本 */
-      return '<a href="' + esc(u) + '" target="_blank" rel="noopener nofollow">' + label + "</a>";
+      if (!u) return label;
+      var external = /^https?:/i.test(u);
+      return '<a href="' + esc(u) + '"' + (external ? ' target="_blank" rel="noopener nofollow"' : "") + ">" + label + "</a>";
     });
-    s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     s = s.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+    s = s.replace(/\u0001([IC])(\d+)\u0001/g, function (m, t, i) {
+      return phInline[+i] || "";
+    });
     return s;
   }
 
@@ -47,7 +72,8 @@
   }
 
   function isTableSep(line) {
-    return /^\s*\|?[\s:|-]+\|?\s*$/.test(line);
+    /* 分隔行必须含至少一个 "-", 避免把 "-" / "|" 普通行误判为表格 */
+    return /^\s*\|?[\s:|-]*--+[\s:|-]*\|?\s*$/.test(line);
   }
 
   function renderTable(rows) {
@@ -135,7 +161,7 @@
       /* 无序列表 */
       var um = line.match(/^\s*[-*•]\s+(.*)$/);
       if (um) {
-        if (!listStack.length || listStack[listStack.length - 1] !== "ul") openList("ul");
+        if (!listStack.length || listStack[listStack.length - 1] !== "ul") { closeListsTo(0); openList("ul"); }
         out.push("<li>" + inline(um[1]) + "</li>");
         i++;
         continue;
@@ -144,7 +170,7 @@
       /* 有序列表 */
       var om = line.match(/^\s*(\d+)[.、)]\s+(.*)$/);
       if (om) {
-        if (!listStack.length || listStack[listStack.length - 1] !== "ol") openList("ol");
+        if (!listStack.length || listStack[listStack.length - 1] !== "ol") { closeListsTo(0); openList("ol"); }
         out.push("<li>" + inline(om[2]) + "</li>");
         i++;
         continue;

@@ -73,9 +73,7 @@
     "<span class=\"ready\">> 按 [回车] 或点击任意处 推开「门」_</span>"
   ];
 
-  var bootDone = false;
   function startBoot() {
-    bootDone = true;
     typeLines(bootEl, BOOT, 16, function () {});
   }
 
@@ -87,21 +85,33 @@
     glitchBanner();
     matrixBurst();
     setTimeout(typeHeroLog, 420);
+    /* 开门后把焦点交给命令行, 用户可直接输入命令, 不必先点一下 */
+    setTimeout(function () {
+      if (cmdInput) { try { cmdInput.focus({ preventScroll: true }); } catch (e) { cmdInput.focus(); } }
+    }, 620);
   }
 
   if (doorScreen) {
     if (params.get("enter") === "1") {
+      doorScreen.classList.add("hidden"); /* 与正常开门保持同一状态, / 快捷键、banner 循环等依赖该判断 */
       doorScreen.style.display = "none";
       document.body.style.overflow = "";
       setTimeout(typeHeroLog, 150);
+      setTimeout(function () {
+        if (cmdInput) { try { cmdInput.focus({ preventScroll: true }); } catch (e) { cmdInput.focus(); } }
+      }, 900);
     } else {
       document.body.style.overflow = "hidden";
       startBoot();
-      var openOnce = function () { if (!bootDone || doorScreen.classList.contains("hidden")) return; openDoor(); };
+      var openOnce = function () { if (doorScreen.classList.contains("hidden")) return; openDoor(); };
       doorScreen.addEventListener("click", openOnce);
-      document.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" && doorScreen && !doorScreen.classList.contains("hidden")) openDoor();
-      });
+      var doorKey = function (e) {
+        if (e.key === "Enter" && doorScreen && !doorScreen.classList.contains("hidden")) {
+          openDoor();
+          document.removeEventListener("keydown", doorKey, false); /* 开门后移除, 不残留全局监听 */
+        }
+      };
+      document.addEventListener("keydown", doorKey, false);
     }
   }
 
@@ -182,12 +192,13 @@
   function clearConsole() {
     if (!consoleEl) return;
     if (!consoleEl.children.length) return;
+    /* 同步清空队列/打字状态: 清屏动画期间的输出不会被一并清掉 */
+    typeQueue = [];
+    typing = false;
     consoleEl.classList.add("clearing");
     setTimeout(function () {
       consoleEl.innerHTML = "";
       consoleEl.classList.remove("clearing");
-      typeQueue = [];
-      typing = false;
     }, 320);
   }
 
@@ -214,6 +225,7 @@
   /* ================= 4. 命令引擎 ================= */
   var cmdHistory = [];
   var hIdx = -1;
+  var cmdDraft = ""; /* 按 ↑ 看历史前保存的当前输入, 按 ↓ 回到末尾时恢复 */
   var COMPLETIONS = ["help", "ls", "cat", "open", "neiai", "matrix", "door", "shuijing", "tathata", "date", "echo", "sudo", "rm", "ping", "whoami", "clear", "history", "sound", "exit", "version", "menu", "search", "theme"];
 
   /* ---------------- 双配色 ---------------- */
@@ -231,8 +243,8 @@
     { c: "search ",    d: "搜索档案（标题 / 编号 / 标签 / 作者）" },
     { c: "theme",      d: "切换配色：深墨 / 亮纸" },
     { c: "ls",         d: "列出全部档案章节" },
-    { c: "cat 1",      d: "跳到指定章节（0–9，可写标题）" },
-    { c: "neiai 问题", d: "向 Neiai 提问（GL 全域 AI）" },
+    { c: "cat ",       d: "跳到指定章节（0–9，可写标题）" },
+    { c: "neiai ",     d: "向 Neiai 提问（GL 全域 AI）" },
     { c: "door",       d: "查询「门」的当前状态" },
     { c: "matrix",     d: "开关业力场可视化" },
     { c: "shuijing",   d: "调阅静水档案与图腾" },
@@ -275,7 +287,10 @@
     if (!el) return;
     el.classList.remove("hidden");
     menuOpen = true;
-    setMenuIdx(menuIdx);
+    /* 打开菜单时把焦点放到命令行: ↑↓/Enter/Esc 才能生效(与菜单提示一致) */
+    if (cmdInput) { try { cmdInput.focus({ preventScroll: true }); } catch (e) { cmdInput.focus(); } }
+    menuIdx = 0;
+    setMenuIdx(0);
     var b = $("#cmdmenu-btn");
     if (b) b.setAttribute("aria-expanded", "true");
     beep(720, 0.03);
@@ -301,9 +316,16 @@
     runCmd(m.c);
   }
 
+  /* 固定顶栏高度 + 留白: 锚点/跳转统一按实际顶栏高度偏移, 避免标题被顶栏遮住 */
+  function topbarOffset() {
+    var tb = document.getElementById("topbar");
+    var h = tb && tb.offsetHeight ? tb.offsetHeight : 0;
+    return h + 12;
+  }
+
   function jumpTo(n) {
     var target = document.getElementById(SECTIONS[n]);
-    if (target) window.scrollTo(0, target.getBoundingClientRect().top + window.pageYOffset - 8);
+    if (target) window.scrollTo(0, target.getBoundingClientRect().top + window.pageYOffset - topbarOffset());
     // 目标章节标题闪烁高亮
     var head = target ? target.querySelector(".sec-head") : null;
     if (head) {
@@ -431,33 +453,29 @@
   /* ---------------- 档案索引 / 站内搜索 ---------------- */
   var ARCH_KEY = "gl_archive_index_v2";
 
+  function catalogEntry(m) {
+    return {
+      id: m.id || "",
+      title: m.title || "(未命名)",
+      category: m.category || "其他",
+      author: m.author || "佚名",
+      date: m.date || "",
+      tags: (m.tags || []).join(" "),
+      url: m.id ? "entry.html?id=" + encodeURIComponent(m.id) : "archive.html"
+    };
+  }
+
   function archiveEntriesFromFiles(names) {
     return Promise.all(names.map(function (name) {
       return fetch("content/archives/" + encodeURIComponent(name), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; });
     })).then(function (list) {
-      return list.filter(Boolean).map(function (m) {
-        var slug = "";
-        try { slug = (window.GLPage && GLPage.slugOf) ? GLPage.slugOf(m) : ""; } catch (e) { slug = ""; }
-        return {
-          id: m.id || "",
-          title: m.title || "(未命名)",
-          category: m.category || "其他",
-          author: m.author || "佚名",
-          date: m.date || "",
-          tags: (m.tags || []).join(" "),
-          url: m.id ? "entry.html?id=" + encodeURIComponent(m.id) : "archive.html"
-        };
-      });
+      return list.filter(Boolean).map(catalogEntry);
     });
   }
 
-  function loadArchiveIndex() {
-    try {
-      var c = JSON.parse(localStorage.getItem(ARCH_KEY) || "null");
-      if (c && c.t && Date.now() - c.t < 600000 && c.list && c.list.length) return Promise.resolve(c.list);
-    } catch (e) { /* 忽略 */ }
+  function loadArchiveIndexLegacy() {
     var REPO = (window.GL && GL.config && GL.config.repo) || "lmxylyc/gl-backrooms";
     return fetch("/api/list?dir=content/archives", { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
@@ -476,10 +494,46 @@
             .map(function (f) { return f.name; });
         });
       })
-      .then(function (names) {
-        return archiveEntriesFromFiles(names);
-      }).then(function (list) {
-      list.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+      .then(archiveEntriesFromFiles)
+      .then(function (list) {
+        list.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+        return list;
+      });
+  }
+
+  function loadArchiveIndex() {
+    try {
+      var c = JSON.parse(localStorage.getItem(ARCH_KEY) || "null");
+      if (c && c.t && Date.now() - c.t < 600000 && c.list && c.list.length) return Promise.resolve(c.list);
+    } catch (e) { /* 忽略 */ }
+    /* 优先共享目录(GL.catalog: 一次请求 + sessionStorage 缓存), 失败回退旧的逐文件管道 */
+    var GLc = window.GL || {};
+    var loadP = (GLc.catalog && GLc.catalog.load)
+      ? GLc.catalog.load().then(function (cat) {
+        return GLc.catalog.allSorted(cat).map(function (m) {
+          var isDoc = /\.md$/i.test(m.name || "");
+          /* Wikidot 式网址：/层级:gl-lvl-001（档案用编号，文档用标题 slug） */
+          var url;
+          if (window.GL && GL.pageUrl) {
+            url = GL.pageUrl({ category: m.category, id: m.id || "", slug: m.slug || "", title: m.title || "" });
+          } else if (isDoc) {
+            url = m.slug ? "w/" + encodeURIComponent(m.slug) + ".html" : "archive.html";
+          } else {
+            url = m.id ? "entry.html?id=" + encodeURIComponent(m.id) : "archive.html";
+          }
+          return {
+            id: m.id || "",
+            title: m.title || "(未命名)",
+            category: m.category || "其他",
+            author: m.author || "佚名",
+            date: m.date || "",
+            tags: (m.tags || []).join(" "),
+            url: url
+          };
+        });
+      }).catch(function () { return loadArchiveIndexLegacy(); })
+      : loadArchiveIndexLegacy();
+    return loadP.then(function (list) {
       try { localStorage.setItem(ARCH_KEY, JSON.stringify({ t: Date.now(), list: list })); } catch (e) { /* 忽略 */ }
       return list;
     });
@@ -515,6 +569,7 @@
     cmdHistory.push(cmd);
     if (cmdHistory.length > 60) cmdHistory.shift();
     hIdx = cmdHistory.length;
+    cmdDraft = "";
     beep(880, 0.03);
     echoCommand(cmd);
 
@@ -577,7 +632,7 @@
       case "time":
         out("> " + new Date().toLocaleTimeString("zh-CN"), true); break;
       case "echo":
-        out("> " + (arg || ""), true); break;
+        out("> " + esc(arg || ""), true); break;
       case "whoami":
         out("guest · 访客级 · 只读权限 · 访问已被记录", true); break;
       case "clear": case "cls":
@@ -605,7 +660,7 @@
         out("> 音效: " + (soundOn ? "<span class='c-bright'>ON</span>" : "<span class='c-dim'>OFF</span>"), true);
         if (soundOn) beep(880, 0.08); break;
       case "version": case "版本":
-        out("R.O.R 终端 v3.1.0 (build 20261205b) · 档案终端 · guest · 指令菜单: ⌘K", true); break;
+        out("R.O.R 终端 v3.3.0 · 档案终端 · guest · 指令菜单: ⌘K", true); break;
       case "reboot": case "restart":
         out("> 重启终端 ...", true);
         setTimeout(function () {
@@ -620,19 +675,15 @@
         var hint = suggest(c);
         var notFound = '<span class="c-red">command not found: ' + esc(c) + '</span>' +
           (hint ? ' — 你是不是想输入 <span class="c-bright">' + hint + '</span>?' : '  — 输入 help 查看可用命令，或直接输入关键词搜索档案');
-        /* 非命令词：先当站内搜索 */
-        if (c.length >= 2) {
-          out('<span class="c-dim">搜索档案: ' + esc(c) + ' ...</span>', true);
-          searchArchives(c).then(function (hits) {
-            if (!printSearchHits(c, hits)) { out(notFound, true); beep(200, 0.12, "sawtooth"); }
-          }).catch(function () {
-            out(notFound, true);
-            beep(200, 0.12, "sawtooth");
-          });
-          return;
-        }
-        out(notFound, true);
-        beep(200, 0.12, "sawtooth");
+        /* 非命令词(含单个汉字关键词)：先当站内搜索 */
+        out('<span class="c-dim">搜索档案: ' + esc(c) + ' ...</span>', true);
+        searchArchives(c).then(function (hits) {
+          if (!printSearchHits(c, hits)) { out(notFound, true); beep(200, 0.12, "sawtooth"); }
+        }).catch(function (e) {
+          /* 区分「真没搜到」与「接口失败」, 后者给出真实原因与逃生入口 */
+          out('<span class="c-red">搜索失败: ' + esc((e && e.message) || e) + '</span> — 可换个词重试，或 <a class="cmd-link" href="archive.html">直接打开档案库</a>', true);
+          beep(200, 0.12, "sawtooth");
+        });
       }
     }
   }
@@ -685,6 +736,7 @@
   var mCtx = null, mRaf = 0, mDrops = [], mCols = 0;
   var mFrame = 0; // 帧计数: 30fps 降频
   var mReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var userMatrixOn = false; /* 用户自己开的 matrix 状态, 与开门 burst 区分 */
   var mChars = "アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789业力真如门归来静水遮诠";
 
   function startMatrix() {
@@ -711,6 +763,11 @@
     // 移动端加大列宽, 减少绘制量
     var step = window.innerWidth < 640 ? 18 : 15;
     mCols = Math.floor(mCanvas.width / step) + 1;
+    /* 变宽后补齐新增列, 否则新列 y=undefined → NaN, 右半边"雨"不出字 */
+    mDrops.length = mCols;
+    for (var i = 0; i < mCols; i++) {
+      if (typeof mDrops[i] !== "number") mDrops[i] = Math.floor(Math.random() * -40);
+    }
     mCanvas.dataset.step = step;
   }
   function drawMatrix() {
@@ -736,20 +793,25 @@
     mRaf = requestAnimationFrame(drawMatrix);
   }
   function toggleMatrix() {
+    if (mReduced) { out("> 已按系统「减少动态效果」设置禁用业力场(如需开启请在系统设置中关闭该偏好)", true); return; }
     if (matrixOn) {
+      userMatrixOn = false;
       stopMatrix();
       out("> 业力场可视化: <span class='c-dim'>OFF</span>", true);
     } else {
+      userMatrixOn = true;
       startMatrix();
       out("> 业力场可视化: <span class='c-bright'>ON</span> — 键入 matrix 关闭", true);
       beep(660, 0.05, "sine");
     }
   }
   function matrixBurst() {
-    // 开门瞬间的短暂业力场闪现
+    // 开门瞬间的短暂业力场闪现(与用户手动开启互不影响)
     if (!mCanvas || matrixOn) return;
     startMatrix();
-    setTimeout(stopMatrix, 2600);
+    setTimeout(function () {
+      if (!userMatrixOn) stopMatrix();
+    }, 2600);
   }
   window.addEventListener("resize", function () { if (matrixOn) resizeMatrix(); });
 
@@ -757,7 +819,7 @@
   function loadLatest() {
     var box = $("#latest-box");
     if (!box) return;
-    var CACHE_KEY = "gl_latest_v1";
+    var CACHE_KEY = "gl_latest_v2";
 
     function render(list) {
       if (!list || !list.length) {
@@ -766,8 +828,6 @@
       }
       var html = '<div class="latest-list">';
       list.forEach(function (m) {
-        var slug = "";
-        try { slug = (window.GLPage && GLPage.slugOf) ? GLPage.slugOf(m) : ""; } catch (e) { slug = ""; }
         var href = m.id ? "entry.html?id=" + encodeURIComponent(m.id) : "archive.html";
         html += '<a class="latest-item" href="' + href + '">' +
           '<span class="latest-id">' + esc(m.id || "—") + '</span>' +
@@ -783,39 +843,19 @@
 
     try {
       var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-      if (cached && cached.t && Date.now() - cached.t < 600000) { render(cached.list); return; }
+      if (cached && cached.t && cached.list && Date.now() - cached.t < 600000) { render(cached.list); return; }
     } catch (e) { /* 忽略 */ }
 
-    var REPO = (window.GL && GL.config && GL.config.repo) || "lmxylyc/gl-backrooms";
-    fetch("/api/list?dir=content/archives", { cache: "no-store" })
-      .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
-      .then(function (j) {
-        if (!j || !Array.isArray(j.files)) throw new Error("no-api");
-        return j.files.filter(function (f) { return /\.json$/.test(f.name); });
-      })
-      .catch(function () {
-        return fetch("https://api.github.com/repos/" + REPO + "/contents/content/archives", {
-          headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
-        }).then(function (r) {
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          return r.json();
-        }).then(function (arr) {
-          if (!Array.isArray(arr)) throw new Error("bad");
-          return arr.filter(function (f) { return f.type === "file" && /\.json$/.test(f.name); });
+    var GL = window.GL || {};
+    var loadP = (GL.catalog && GL.catalog.load)
+      ? GL.catalog.load().then(function (cat) {
+        /* 目录数据含 date: 按日期倒序取最新 6 条(不再按文件名猜) */
+        return GL.catalog.allSorted(cat).slice(0, 6).map(function (m) {
+          return { id: m.id, title: m.title, category: m.category, author: m.author, date: m.date };
         });
       })
-      .then(function (files) {
-        files.sort(function (a, b) { return a.name < b.name ? 1 : -1; });
-        files = files.slice(0, 6);
-        return Promise.all(files.map(function (f) {
-          return fetch("content/archives/" + encodeURIComponent(f.name), { cache: "no-store" })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .catch(function () { return null; });
-        }));
-      }).then(function (list) {
-      list = list.filter(Boolean).sort(function (a, b) {
-        return String(b.date || "").localeCompare(String(a.date || ""));
-      });
+      : Promise.reject(new Error("no-catalog"));
+    loadP.then(function (list) {
       try { localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), list: list })); } catch (e) { /* 忽略 */ }
       render(list);
     }).catch(function () {
@@ -840,11 +880,12 @@
         cmdInput.value = "";
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
+        if (hIdx === cmdHistory.length) cmdDraft = cmdInput.value; /* 首次按 ↑: 先留住当前草稿 */
         if (hIdx > 0) { hIdx--; cmdInput.value = cmdHistory[hIdx] || ""; }
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
         if (hIdx < cmdHistory.length - 1) { hIdx++; cmdInput.value = cmdHistory[hIdx] || ""; }
-        else { hIdx = cmdHistory.length; cmdInput.value = ""; }
+        else { hIdx = cmdHistory.length; cmdInput.value = cmdDraft || ""; }
       } else if (e.key === "Tab") {
         e.preventDefault();
         var cur = cmdInput.value.trim().toLowerCase();
@@ -867,19 +908,26 @@
     consoleEl.addEventListener("click", function (e) {
       var link = e.target.closest ? e.target.closest(".c-link") : null;
       if (link && link.dataset.sec !== undefined) {
-        window.scrollTo(0, document.getElementById(SECTIONS[+link.dataset.sec]).getBoundingClientRect().top + window.pageYOffset - 8);
+        var sec = document.getElementById(SECTIONS[+link.dataset.sec]);
+        if (sec) window.scrollTo(0, sec.getBoundingClientRect().top + window.pageYOffset - topbarOffset());
       }
     });
 
     // 全局按键: / 聚焦输入、⌘K 指令菜单、Esc 关闭
     document.addEventListener("keydown", function (e) {
+      var editing = isEditableTarget(document.activeElement);
       if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+        if (editing) return; /* 在聊天框/其它输入框里打字时不劫持 Ctrl+K */
         e.preventDefault();
         toggleMenu();
         return;
       }
-      if (e.key === "Escape" && menuOpen) { closeMenu(); cmdInput.focus(); return; }
-      if (e.key === "/" && document.activeElement !== cmdInput && doorScreen && doorScreen.classList.contains("hidden")) {
+      if (e.key === "Escape" && menuOpen) {
+        closeMenu();
+        if (!editing) cmdInput.focus();
+        return;
+      }
+      if (e.key === "/" && !editing && doorScreen && doorScreen.classList.contains("hidden")) {
         e.preventDefault();
         cmdInput.focus();
       }
@@ -887,7 +935,13 @@
 
     // 指令菜单按钮 + 点击外部关闭
     var menuBtn = $("#cmdmenu-btn");
-    if (menuBtn) menuBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleMenu(); });
+    if (menuBtn) {
+      menuBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleMenu(); });
+      /* 按钮持有焦点时按 Enter 会触发 click 把菜单关掉(与提示矛盾): 拦截为一次 toggle */
+      menuBtn.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleMenu(); }
+      });
+    }
     document.addEventListener("click", function (e) {
       if (!menuOpen) return;
       var t = e.target;
@@ -900,8 +954,15 @@
     if (helpBtn) helpBtn.addEventListener("click", function () { out(HELP, true); cmdInput.focus(); });
 
     // 滚动百分比 → 点击回顶
-    var pctEl = $("#scrollpct");
-    if (pctEl) pctEl.addEventListener("click", function () { window.scrollTo(0, 0); });
+    var pctEl2 = $("#scrollpct");
+    if (pctEl2) pctEl2.addEventListener("click", function () { window.scrollTo(0, 0); });
+  }
+
+  /* 焦点是否在可输入元素内(输入框/文本域/可选元素/contenteditable) */
+  function isEditableTarget(t) {
+    if (!t || !t.tagName) return false;
+    var tag = t.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t.isContentEditable === true;
   }
 
   /* ================= 7. 滚动: 进度 / 百分比 / 导航高亮 ================= */
@@ -957,7 +1018,9 @@
       var target = document.querySelector(id);
       if (!target) return;
       e.preventDefault();
-      window.scrollTo(0, target.getBoundingClientRect().top + window.pageYOffset - 8);
+      window.scrollTo(0, target.getBoundingClientRect().top + window.pageYOffset - topbarOffset());
+      /* 写回 hash(不触发原生跳转): 支持收藏/分享章节, 浏览器后退可回到上一章节 */
+      try { history.pushState(null, "", id); } catch (e2) { /* 忽略 */ }
       closeNav();
     });
   });
@@ -1023,13 +1086,14 @@
   /* ================= 11. Banner 故障特效 ================= */
   var banner = $("#banner");
   function glitchBanner() {
-    if (!banner) return;
+    if (!banner || mReduced) return;
     banner.dataset.text = banner.textContent;
     banner.classList.add("glitch");
     setTimeout(function () { banner.classList.remove("glitch"); }, 1200);
   }
   // 随机故障闪现 (25-45s)
   setTimeout(function glitchLoop() {
+    if (!doorScreen || mReduced) return;
     if (!doorScreen.classList.contains("hidden")) { setTimeout(glitchLoop, 8000); return; }
     glitchBanner();
     setTimeout(glitchLoop, 25000 + Math.random() * 20000);
@@ -1041,12 +1105,14 @@
     "输入 <span class='c-bright'>help</span> 查看指令 · <span class='c-bright'>☰</span> 或 <span class='c-bright'>⌘K</span> 打开指令菜单 · <span class='c-bright'>matrix</span> 开启业力场可视化",
     "试试: neiai 门 / cat 8 / tathata / sudo"
   ].join("<br>");
-  if (params.get("enter") === "1") {
-    setTimeout(function () { out(FIRST_VISIT, true); }, 1200);
-  } else if (window.sessionStorage && !sessionStorage.getItem("gl_terminal_intro")) {
-    sessionStorage.setItem("gl_terminal_intro", "1");
-    setTimeout(function () { out(FIRST_VISIT, true); }, 2600);
-  }
+  /* 隐私模式/禁用存储时 sessionStorage 会抛异常: 整段包 try/catch, 避免中断后续初始化 */
+  try {
+    var introShown = sessionStorage.getItem("gl_terminal_intro") === "1";
+    if (!introShown) {
+      sessionStorage.setItem("gl_terminal_intro", "1");
+      setTimeout(function () { out(FIRST_VISIT, true); }, params.get("enter") === "1" ? 1200 : 2600);
+    }
+  } catch (e) { /* 忽略 */ }
 
   /* ================= 13. 移动端: 键盘遮挡处理 ================= */
   // iOS/Android 软键盘弹出时, visualViewport 变矮, 把命令栏顶到键盘上方
@@ -1055,16 +1121,18 @@
     var vv = window.visualViewport;
     var isTouch = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
     if (isTouch) {
-      function syncCmdbar() {
-        var diff = window.innerHeight - vv.height;
-        if (diff > 80) {
+      var syncCmdbar = function () {
+        var diff = window.innerHeight - (vv.offsetTop + vv.height);
+        var active = document.activeElement === cmdInput;
+        /* 只在命令输入框聚焦(键盘确实弹出)时上移; 避免横屏/缩放被误判成键盘导致命令栏悬空 */
+        if (active && diff > 80) {
           cmdbarEl.style.bottom = diff + "px";
           cmdbarEl.style.transition = "none";
         } else {
           cmdbarEl.style.bottom = "";
           cmdbarEl.style.transition = "";
         }
-      }
+      };
       vv.addEventListener("resize", syncCmdbar);
       vv.addEventListener("scroll", syncCmdbar);
     }
