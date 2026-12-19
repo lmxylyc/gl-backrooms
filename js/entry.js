@@ -52,15 +52,9 @@
   }
 
   function readBody(hit) {
-    var cfg = (window.GL && window.GL.config) || {};
-    var REPO = cfg.repo || "lmxylyc/gl-backrooms";
     var base = String(hit.path || "");
     return fetch("/" + enc(base).replace(/^\/+/, ""), { cache: "no-store" })
       .then(function (r) { if (r.ok) return r.text(); throw new Error("HTTP " + r.status); })
-      .catch(function () {
-        return fetch("https://raw.githubusercontent.com/" + REPO + "/HEAD/" + enc(base), { cache: "no-store" })
-          .then(function (r2) { if (r2.ok) return r2.text(); throw new Error("HTTP " + r2.status); });
-      })
       .then(function (text) {
         if (/\.md$/i.test(base)) {
           var fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
@@ -137,26 +131,20 @@
 
   if (!wantId) { fail("缺少档案参数。\n用法：entry.html?id=GL-LVL-001"); return; }
 
-  /* ---- 回退: 无 GL.catalog 时(旧页面/静态镜像)逐文件读取 ---- */
+  /* ---- 回退: 无 GL.catalog 时(旧页面)逐文件读取(仅本站: /api 或静态清单) ---- */
   function legacy() {
     var cfg = (window.GL && window.GL.config) || {};
-    var REPO = cfg.repo || "lmxylyc/gl-backrooms";
     var CONTENT = cfg.contentPath || "content";
-    fetch("/api/list?dir=" + encodeURIComponent(CONTENT + "/archives"), { cache: "no-store" })
-      .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
-      .then(function (j) {
-        if (!j || !Array.isArray(j.files)) throw new Error("no-api");
-        return j.files;
-      })
-      .catch(function () {
-        return fetch("https://api.github.com/repos/" + REPO + "/contents/" + enc(CONTENT + "/archives"), {
-          headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
-        }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
-      })
+    var dirP = (window.GL && window.GL.fetchDir)
+      ? window.GL.fetchDir(CONTENT + "/archives")
+      : fetch("/api/list?dir=" + encodeURIComponent(CONTENT + "/archives"), { cache: "no-store" })
+          .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
+          .then(function (j) { if (!j || !Array.isArray(j.files)) throw new Error("no-api"); return j.files; });
+    dirP
       .then(function (arr) {
-        var files = (arr || []).filter(function (f) { return f.type === "file" && /\.json$/.test(f.name); });
+        var files = (arr || []).filter(function (f) { return /\.json$/.test(f.name); });
         return Promise.all(files.map(function (f) {
-          return fetch(enc(CONTENT + "/archives/" + f.name), { cache: "no-store" })
+          return fetch("/" + enc(CONTENT + "/archives/" + f.name), { cache: "no-store" })
             .then(function (r) { return r.ok ? r.json() : null; })
             .catch(function () { return null; });
         })).then(function (all) {

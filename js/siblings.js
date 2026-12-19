@@ -68,24 +68,18 @@
     box.innerHTML = h;
   }
 
-  /* ---- 回退: 无 GL.catalog 或目录接口不可用时的逐文件读取(静态镜像) ---- */
+  /* ---- 回退: 无 GL.catalog 或目录接口不可用时的逐文件读取(仅本站: /api 或静态清单) ---- */
   function legacy() {
-    function enc(p) { return p.split("/").map(encodeURIComponent).join("/"); }
     var cfg = (window.GL && window.GL.config) || {};
-    var REPO = cfg.repo || "lmxylyc/gl-backrooms";
     var CONTENT = cfg.contentPath || "content";
-    fetch("/api/list?dir=" + encodeURIComponent(CONTENT + "/archives"), { cache: "no-store" })
-      .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
-      .then(function (j) {
-        if (!j || !Array.isArray(j.files)) throw new Error("no-api");
-        return j.files.filter(function (f) { return /\.json$/i.test(f.name); });
-      })
-      .catch(function () {
-        return fetch("https://api.github.com/repos/" + REPO + "/contents/" + enc(CONTENT + "/archives"), {
-          headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
-        }).then(function (r) { return r.ok ? r.json() : []; }).then(function (arr) {
-          return (arr || []).filter(function (f) { return f.type === "file" && /\.json$/i.test(f.name); });
-        });
+    var dirP = (window.GL && window.GL.fetchDir)
+      ? window.GL.fetchDir(CONTENT + "/archives")
+      : fetch("/api/list?dir=" + encodeURIComponent(CONTENT + "/archives"), { cache: "no-store" })
+          .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
+          .then(function (j) { if (!j || !Array.isArray(j.files)) throw new Error("no-api"); return j.files; });
+    dirP
+      .then(function (arr) {
+        return (arr || []).filter(function (f) { return /\.json$/i.test(f.name); });
       })
       .then(function (files) {
         return Promise.all(files.map(function (f) {

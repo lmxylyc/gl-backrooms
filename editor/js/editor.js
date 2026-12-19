@@ -1,6 +1,6 @@
 /* ==========================================================
    R.O.R 创作端口 v2.0 · 协作编辑脚本
-   账号系统(注册/登录/审核) + GitHub Contents API 读写
+账号系统(注册/登录/审核) + 自建服务 /api 读写(已脱离 GitHub)
    每个页面保存时生成独立子网址: w/<slug>.html
    ========================================================== */
 (function () {
@@ -11,8 +11,7 @@
 
   var GL = window.GL || {};
   var DEFAULTS = {
-    repo: (GL.config && GL.config.repo) || "lmxylyc/gerenzhuye",
-    path: (GL.config && GL.config.contentPath) || "gerenzhuye/gl-universe/content"
+    path: (GL.config && GL.config.contentPath) || "content"
   };
   var META_KEY = "gl_editor_meta_v1";
   var SESSION_KEY = "gl_auth_v1";
@@ -24,11 +23,10 @@
     return String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, "").trim();
   }
 
-  if (params.get("repo")) DEFAULTS.repo = cleanStr(params.get("repo"));
   if (params.get("path")) DEFAULTS.path = cleanStr(params.get("path"));
 
-  var cfg = { repo: DEFAULTS.repo, path: DEFAULTS.path, token: "" };
-  var siteConfig = { site: { name: "GL 层群宇宙", allowRegister: true }, setupKey: "", token: "" };
+  var cfg = { path: DEFAULTS.path };
+  var siteConfig = { site: { name: "GL 层群宇宙", allowRegister: true }, setupKey: "" };
   var users = [];
   var auth = null;          // 当前登录用户 {u, display, role, ...}
   var mode = "archives";
@@ -42,8 +40,6 @@
   var CATS = ["层级", "组织", "人物", "科技", "事件", "术语", "其他"];
   var CAT_PREFIX = { "层级": "GL-LVL", "组织": "GL-ORG", "人物": "GL-PSN", "科技": "GL-TECH", "事件": "GL-EVT", "术语": "GL-TRM", "其他": "GL-OTH" };
   var DIRS = { archives: "archives", docs: "docs" };
-  var USERS_FILE = "users.json";
-  var CONFIG_FILE = "site-config.json";
   var W_DIR = "w";
 
   /* 独立页面目录: w/ 与 content/ 平级。
@@ -64,15 +60,6 @@
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
 
-  /* 写作口令规整: 去首尾空白 + 全角转半角。
-     手机上中文输入法常打出全角字母/数字(如 ｇｌ－２０２６)、复制时常带空格,
-     这些都会让解密失败却只报「口令错误」——这是其他设备注册/保存失败最常见的原因 */
-  function normPass(s) {
-    var t = String(s == null ? "" : s).replace(/\u3000/g, " ").replace(/[\uFF01-\uFF5E]/g, function (ch) {
-      return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
-    });
-    return t.trim();
-  }
   function encPath(p) { return p.split("/").map(encodeURIComponent).join("/"); }
   function b64Encode(s) { return btoa(unescape(encodeURIComponent(s))); }
   function b64Decode(b) { return decodeURIComponent(escape(atob(b))); }
@@ -94,9 +81,8 @@
     }
   }
 
-  /* ================= 服务端 API（自建后端模式） =================
-     站点由自建服务托管时(存在 /api), 账号/读写全部走服务端；
-     静态镜像(如 GitHub Pages)下没有 /api, 自动保留原 GitHub 模式。 */
+  /* ================= 服务端 API（唯一数据通道, 已脱离 GitHub） =================
+     账号/读写全部走自建服务 /api; 站点不再访问任何外部内容接口。 */
   var API_BASE = "/api";
   var SERVER_MODE = false;
 
@@ -139,7 +125,7 @@
 
   function serverConfig() {
     return apiFetch("/config").then(function (j) {
-      siteConfig = { site: j.site || { name: "GL 层群宇宙", allowRegister: true }, setupKey: "", token: "", tokenEnc: "" };
+      siteConfig = { site: j.site || { name: "GL 层群宇宙", allowRegister: true }, setupKey: "" };
       return siteConfig;
     });
   }
@@ -240,191 +226,32 @@
       var raw = localStorage.getItem(META_KEY);
       if (raw) {
         var o = JSON.parse(raw);
-        if (o.repo) cfg.repo = cleanStr(o.repo);
         if (o.path) cfg.path = cleanStr(o.path);
       }
     } catch (e) { /* 忽略 */ }
   }
   function saveMeta() {
-    try { localStorage.setItem(META_KEY, JSON.stringify({ repo: cfg.repo, path: cfg.path })); } catch (e) { /* 忽略 */ }
+    try { localStorage.setItem(META_KEY, JSON.stringify({ path: cfg.path })); } catch (e) { /* 忽略 */ }
   }
 
-  /* ================= GitHub API ================= */
-
-  function ghFetch(url) {
-    if (!url || typeof url !== "string") {
-      return Promise.reject(new Error("请求 URL 无效"));
-    }
-    return safeFetch(url, {
-      headers: cfg.token ? { Authorization: "Bearer " + cfg.token, Accept: "application/vnd.github+json" } : { Accept: "application/vnd.github+json" },
-      cache: "no-store"
-    }).then(function (r) {
-      if (r.status === 404) { var e = new Error("404 不存在"); e.status = 404; throw e; }
-      if (r.status === 401) { var e2 = new Error("令牌无效"); e2.status = 401; throw e2; }
-      if (r.status === 403) { var e3 = new Error("令牌权限不足或限流"); e3.status = 403; throw e3; }
-      if (!r.ok) {
-        return r.json().then(function (j) {
-          var e4 = new Error((j && j.message) || ("HTTP " + r.status));
-          e4.status = r.status;
-          throw e4;
-        });
-      }
-      return r.json();
-    });
-  }
-
-  function retryOnce(fn) {
-    return fn().catch(function (e) {
-      if (e.status && e.status !== 500 && e.status !== 502 && e.status !== 503) throw e;
-      return new Promise(function (res, rej) {
-        setTimeout(function () { fn().then(res, rej); }, 900);
-      });
-    });
-  }
-
-  /* 公开读取（无需令牌）: 优先同源(经站点CDN, 国内可达), 失败回退 raw.githubusercontent */
-  function rawGet(path) {
-    if (!path || typeof path !== "string") {
-      return Promise.reject(new Error("文件路径无效"));
-    }
-    var rel = "";
-    if (cfg.path && path.indexOf(cfg.path + "/") === 0) {
-      /* 编辑器页面位于 <站点>/editor/, 内容文件位于 <站点>/<content目录>/,
-         同源直取需带上 content 目录段(如 ../content/users.json), 404 再回退 raw */
-      var last = cfg.path.split("/").pop() || "content";
-      rel = "../" + last + "/" + path.slice(cfg.path.length + 1);
-    }
-    if (rel) {
-      /* 加时间戳参数: 每次都是新 URL, 绕开 CDN/浏览器对 content/*.json 的缓存,
-         避免某台设备拿到旧的 site-config.json(旧密文 → 正确口令也解不开) */
-      var bust = rel + (rel.indexOf("?") >= 0 ? "&" : "?") + "_t=" + Date.now();
-      return safeFetch(bust, { cache: "no-store" }).then(function (r) {
-        if (r.ok) return r.text().then(function (t) {
-          /* 防 CDN 软404(HTTP 200 返回 HTML): users.json/site-config.json 必须是 JSON,
-             否则视为失败, 走 raw 回退, 避免账号列表被静默置空导致永远登录失败 */
-          var c = t.trim().charAt(0);
-          if (c !== "{" && c !== "[") { var e = new Error("not json"); e.status = 404; throw e; }
-          return t;
-        });
-        var e = new Error("HTTP " + r.status);
-        e.status = r.status;
-        throw e;
-      }).catch(function (e) {
-        return rawGetFallback(path, e);
-      });
-    }
-    return rawGetFallback(path);
-  }
-  function rawGetFallback(path) {
-    if (!cfg.repo || typeof cfg.repo !== "string") {
-      return Promise.reject(new Error("仓库配置无效，请检查 config.js 中的 repo 设置"));
-    }
-    return safeFetch("https://raw.githubusercontent.com/" + cfg.repo + "/HEAD/" + encPath(path) + "?_t=" + Date.now(), { cache: "no-store" })
-      .then(function (r) {
-        if (r.status === 404) { var e = new Error("404"); e.status = 404; throw e; }
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.text();
-      });
-  }
+  /* ================= 数据访问（全部走本站 /api, 已脱离 GitHub） =================
+     站点自建服务提供 /api/list / /api/file / /api/save / /api/users 等接口;
+     原先的 GitHub Contents API 与 Actions 工作流写法已全部移除。 */
 
   function listDir(dir) {
-    if (SERVER_MODE) return serverListDir(dir);
-    if (!cfg.repo || typeof cfg.repo !== "string") {
-      return Promise.reject(new Error("仓库配置无效，请检查 config.js 中的 repo 设置"));
-    }
-    if (!dir || typeof dir !== "string") {
-      return Promise.reject(new Error("目录路径无效"));
-    }
-    var url = "https://api.github.com/repos/" + cfg.repo + "/contents/" + encPath(dir);
-    return retryOnce(function () { return ghFetch(url); });
+    return serverListDir(dir);
   }
 
   function getFile(path) {
-    if (SERVER_MODE) return serverGetFile(path);
-    if (!cfg.repo || typeof cfg.repo !== "string") {
-      return Promise.reject(new Error("仓库配置无效，请检查 config.js 中的 repo 设置"));
-    }
-    if (!path || typeof path !== "string") {
-      return Promise.reject(new Error("文件路径无效"));
-    }
-    var url = "https://api.github.com/repos/" + cfg.repo + "/contents/" + encPath(path);
-    return retryOnce(function () { return ghFetch(url); });
+    return serverGetFile(path);
   }
 
-  /* ================= 写入: GitHub Actions 分发 =================
-     Contents API 提交在本仓库与 git 分支不一致（文件不会部署到 Pages），
-     因此所有写入改为触发 publish.yml 工作流, 由 Actions 用 git 提交。 */
-
-  /* 触发 publish.yml（payloadObj 为空文件列表时工作流会以 NO_CHANGES 成功结束, 可用于自检） */
-  function dispatchPayload(token, payloadObj) {
-    var payload = b64Encode(JSON.stringify(payloadObj));
-    var url = "https://api.github.com/repos/" + cfg.repo + "/actions/workflows/publish.yml/dispatches";
-    return retryOnce(function () {
-      return safeFetch(url, {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" },
-        body: JSON.stringify({ ref: "main", inputs: { payload: payload } })
-      }).then(function (r) {
-        if (r.ok) return true;
-        return r.json().then(function (j) {
-          var e = new Error((j && j.message) || ("HTTP " + r.status));
-          e.status = r.status;
-          if (r.status === 401 || r.status === 403 || r.status === 404) {
-            e.hint = "令牌无效或权限不足：GitHub 令牌需拥有 Contents: Read and write 与 Actions: Read and write 权限，且未被过期/吊销。请站长在 管理后台 → 系统配置 更新写入令牌。";
-          }
-          throw e;
-        });
-      });
-    });
-  }
-
+  /* 写入统一走 /api/save: 服务端直接落盘 content/ 与 w/, 并重建清单与历史 */
   function actionPublish(payloadObj) {
-    if (SERVER_MODE) return serverSave(payloadObj);
-    return ensureToken().then(function (tok) {
-      cfg.token = tok;
-      return dispatchPayload(tok, payloadObj).then(function () { return waitForRun(120000); });
-    }).catch(function (e) {
-      /* 用口令解出来的令牌被 GitHub 拒绝(401/403): 清掉本机缓存的口令, 下次重新询问,
-         避免一台设备拿着过期/错误的缓存口令永久失败 */
-      if (e && (e.status === 401 || e.status === 403)) {
-        cfg.token = "";
-        clearPass();
-      }
-      throw e;
-    });
+    return serverSave(payloadObj);
   }
 
-  function waitForRun(deadlineMs) {
-    var url = "https://api.github.com/repos/" + cfg.repo + "/actions/runs?event=workflow_dispatch&branch=main&per_page=1";
-    var deadline = Date.now() + (deadlineMs || 120000);
-    var adopted = null;
-    return new Promise(function (resolve, reject) {
-      function poll() {
-        if (Date.now() > deadline) { reject(new Error("发布超时, 请稍后刷新确认")); return; }
-        ghFetch(url).then(function (data) {
-          var runs = (data && data.workflow_runs) || [];
-          var run = runs[0];
-          if (!run) { setTimeout(poll, 3000); return; }
-          if (!adopted) {
-            /* 采纳分发后出现的第一个新运行 */
-            var age = Date.now() - new Date(run.created_at).getTime();
-            if (age > 15000) { setTimeout(poll, 3000); return; }
-            adopted = run;
-          }
-          if (run.id !== adopted.id) { setTimeout(poll, 3000); return; }
-          if (run.status === "completed") {
-            if (run.conclusion === "success") resolve(run);
-            else reject(new Error("发布失败(" + (run.conclusion || "unknown") + ")。请站长查看工作流日志: https://github.com/" + cfg.repo + "/actions/runs/" + run.id + "（常见原因：仓库 GL_DEPLOY_TOKEN secret 未配置/已失效，或推送被拒）"));
-          } else {
-            setTimeout(poll, 3000);
-          }
-        }).catch(function () { setTimeout(poll, 3000); });
-      }
-      setTimeout(poll, 4000);
-    });
-  }
-
-  /* 写入接口（保留原签名, 内部走 Actions） */
+  /* 兼容旧签名: putFile / delFile → { files:[{path,b64}], dels:[path], message } */
   function putFile(path, content, sha, message) {
     return actionPublish({ files: [{ path: path, b64: b64Encode(content) }], dels: [], message: message });
   }
@@ -435,196 +262,25 @@
 
   /* ================= 账号系统 ================= */
 
-  function hashPw(salt, pw) { return window.sha256Hex(salt + "::" + pw); }
-  function makeSalt() {
-    var chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    var s = "";
-    for (var i = 0; i < 16; i++) s += chars[Math.floor(Math.random() * chars.length)];
-    return s;
-  }
-  function findUser(u) {
-    for (var i = 0; i < users.length; i++) if (users[i].u === u) return users[i];
-    return null;
-  }
 
-  /* 读 users.json（服务端模式走 API: 静态文件已不再公开暴露） */
+  /* 读用户清单（走服务端 /api: 管理员拿全量, 普通成员拿公开成员列表） */
   function loadUsers() {
-    if (SERVER_MODE) {
-      var req = isAdmin()
-        ? apiFetch("/users").then(function (j) { return Array.isArray(j.users) ? j.users : []; })
-        : apiFetch("/chat/members").then(function (j) {
-          return (Array.isArray(j.members) ? j.members : []).map(function (m) {
-            return { u: m.u, display: m.display || m.u, role: m.role, bio: m.bio || "", avatar: m.avatar || "" };
-          });
+    var req = isAdmin()
+      ? apiFetch("/users").then(function (j) { return Array.isArray(j.users) ? j.users : []; })
+      : apiFetch("/chat/members").then(function (j) {
+        return (Array.isArray(j.members) ? j.members : []).map(function (m) {
+          return { u: m.u, display: m.display || m.u, role: m.role, bio: m.bio || "", avatar: m.avatar || "" };
         });
-      return req.then(function (arr) { users = arr; return users; }).catch(function () { users = []; return users; });
-    }
-    return rawGet(cfg.path + "/" + USERS_FILE).then(function (text) {
-      var o;
-      try {
-        o = JSON.parse(text);
-      } catch (e) {
-        /* 不再静默置空: 返回的很可能不是 JSON(CDN 错页/网关页), 明确抛出让用户可见 */
-        return Promise.reject(new Error("users.json 不是合法 JSON, 开头: " + String(text).replace(/\s+/g, " ").slice(0, 100)));
-      }
-      users = Array.isArray(o.users) ? o.users : [];
-      return users;
-    }).catch(function (e) {
-      if (e.status === 404) { users = []; return users; }
-      throw e;
-    });
-  }
-
-/* 令牌加密存储: 以「写作口令」派生密钥流做异或加密, 密文为 盐:hex */
-  function tokenKeyStream(key, salt, len) {
-    var hex = "";
-    var n = 0;
-    while (hex.length < len * 2) { hex += window.sha256Hex(salt + "::" + key + "::" + n); n++; }
-    var bytes = [];
-    for (var i = 0; i < len; i++) bytes.push(parseInt(hex.substr(i * 2, 2), 16));
-    return bytes;
-  }
-  function encryptToken(token, key) {
-    if (!token || !key) return "";
-    var salt = makeSalt();
-    var ks = tokenKeyStream(key, salt, token.length);
-    var out = "";
-    for (var i = 0; i < token.length; i++) {
-      out += ("0" + (token.charCodeAt(i) ^ ks[i]).toString(16)).slice(-2);
-    }
-    return salt + ":" + out;
-  }
-  function decryptToken(enc, key) {
-    var p = String(enc || "").split(":");
-    if (p.length !== 2 || !p[0] || !p[1]) return "";
-    var salt = p[0], hex = p[1];
-    var ks = tokenKeyStream(key, salt, hex.length / 2);
-    var out = "";
-    for (var i = 0; i < hex.length; i += 2) {
-      out += String.fromCharCode(parseInt(hex.substr(i, 2), 16) ^ ks[i / 2]);
-    }
-    return out;
-  }
-  /* 校验解密后的 token 不含控制字符(错误口令会产生乱码含控制字符,导致 fetch header 非法) */
-  function isValidToken(t) {
-    if (!t || typeof t !== "string") return false;
-    for (var i = 0; i < t.length; i++) {
-      var c = t.charCodeAt(i);
-      if (c < 32 || c === 127) return false;
-    }
-    return true;
-  }
-  var PASS_KEY = "gl_editor_pass";
-  function getPass() { try { return localStorage.getItem(PASS_KEY); } catch (e) { return null; } }
-  function setPass(p) { try { localStorage.setItem(PASS_KEY, p); return true; } catch (e) { return false; } }
-  function clearPass() { try { localStorage.removeItem(PASS_KEY); } catch (e) { /* 忽略 */ } }
-
-  /* 用口令解锁令牌: 先按规整后的口令, 再按原样(兼容历史上用带空格/全角口令加密的数据) */
-  function tryUnlock(enc, pass) {
-    if (!enc || !pass) return null;
-    var cands = [normPass(pass)];
-    if (cands[0] !== String(pass)) cands.push(String(pass));
-    for (var i = 0; i < cands.length; i++) {
-      try {
-        var t = decryptToken(enc, cands[i]);
-        if (isValidToken(t)) return { token: t, pass: cands[i] };
-      } catch (e) { /* 换下一个候选 */ }
-    }
-    return null;
-  }
-
-  /* 写操作前确保令牌可用; 令牌已加密时要求输入写作口令 */
-  function ensureToken() {
-    if (cfg.token && isValidToken(cfg.token)) return Promise.resolve(cfg.token);
-    if (!siteConfig.tokenEnc) return Promise.reject(new Error("站点未配置写入令牌（请联系站长在管理后台配置）"));
-    var p = getPass();
-    if (p) {
-      var hit = tryUnlock(siteConfig.tokenEnc, p);
-      if (hit) {
-        cfg.token = hit.token;
-        if (hit.pass !== p) setPass(hit.pass);
-        return Promise.resolve(cfg.token);
-      }
-      /* 缓存口令已对不上云端密文: 清掉, 改为询问, 避免这台设备永久报「口令错误」 */
-      cfg.token = "";
-      clearPass();
-    }
-    return new Promise(function (resolve, reject) {
-      modal("写作口令", "令牌已加密。请输入站长提供的【写作口令】以继续（注册 / 保存内容通用，本机只需输入一次）。<br><span class=\"dim\">口令区分大小写；建议直接粘贴，空格与全角字符会自动纠正。忘记口令请联系站长。</span>", "解锁", function (val) {
-        var hit2 = val ? tryUnlock(siteConfig.tokenEnc, val) : null;
-        if (hit2) {
-          cfg.token = hit2.token;
-          if (!setPass(hit2.pass)) {
-            /* localStorage 被禁(例如在 iframe 内被当作第三方存储限制): 本次可用, 但下次会再问 */
-            toast("本设备无法记住口令，下次还需再输入（建议直接打开创作端口原网址）", true);
-          }
-          resolve(hit2.token);
-          return;
-        }
-        if (!val) { reject(new Error("未输入口令")); return; }
-        /* 某台设备可能仍拿着旧的 site-config.json(旧密文): 强制拉一次最新配置再试一遍 */
-        loadConfig().then(function () {
-          var hit3 = tryUnlock(siteConfig.tokenEnc, val);
-          if (!hit3) throw new Error("口令错误");
-          cfg.token = hit3.token;
-          if (!setPass(hit3.pass)) toast("本设备无法记住口令，下次还需再输入", true);
-          resolve(hit3.token);
-        }).catch(function () {
-          reject(new Error("口令错误"));
-        });
-      }, false, true, "text", function () {
-        reject(new Error("已取消输入口令"));
       });
-    });
+    return req.then(function (arr) { users = arr; return users; }).catch(function () { users = []; return users; });
   }
 
-  /* 读 site-config.json（404 视为默认） */
+
+  /* 读站点配置（全部来自自建服务 /api/config, 不再读静态 site-config.json） */
   function loadConfig() {
-    if (SERVER_MODE) return serverConfig();
-    return rawGet(cfg.path + "/" + CONFIG_FILE).then(function (text) {
-      try {
-        var o = JSON.parse(text);
-        siteConfig = {
-          site: o.site || { name: "GL 层群宇宙", allowRegister: true },
-          setupKey: o.setupKey || "",
-          token: o.token || "",
-          tokenEnc: o.tokenEnc || ""
-        };
-      } catch (e) { /* 保持默认 */ }
-      /* 修复: 旧的 decodeToken 未定义导致 boot 崩溃; 明文 token 直接使用, 加密令牌由 ensureToken() 用写作口令解密 */
-      cfg.token = siteConfig.token || "";
-      return siteConfig;
-    }).catch(function (e) {
-      if (e.status === 404) return siteConfig;
-      throw e;
-    });
+    return serverConfig();
   }
 
-  /* 写 users.json（带并发合并重试） */
-  function updateUsers(mutator, msg) {
-    function read() {
-      return ensureToken().then(function () {
-        return getFile(cfg.path + "/" + USERS_FILE).then(function (data) {
-          var obj = JSON.parse(b64Decode(data.content));
-          if (!Array.isArray(obj.users)) obj.users = [];
-          return { obj: obj, sha: data.sha };
-        }).catch(function (e) {
-          if (e.status === 404) return { obj: { version: 1, users: [] }, sha: null };
-          throw e;
-        });
-      });
-    }
-    function attempt() {
-      return read().then(function (r) {
-        mutator(r.obj.users);
-        return putFile(cfg.path + "/" + USERS_FILE, JSON.stringify(r.obj, null, 2) + "\n", r.sha, msg);
-      });
-    }
-    return attempt().catch(function (e) {
-      if (e.status === 409) return attempt();
-      throw e;
-    });
-  }
 
   function persistSession(u) {
     try { localStorage.setItem(SESSION_KEY, JSON.stringify({ u: u, at: Date.now() })); } catch (e) { /* 忽略 */ }
@@ -722,17 +378,6 @@
       });
       return;
     }
-    /* 静态模式: 统一错误文案, 防止账号枚举 */
-    var user = findUser(u);
-    if (!users.length) {
-      authError("账号数据未加载成功，请按 Ctrl+F5 强制刷新，或开无痕窗口重试");
-      return;
-    }
-    if (!user || typeof pw !== "string" || hashPw(user.salt, pw) !== user.hash) {
-      authError("用户名或密码错误");
-      return;
-    }
-    setAuth(user);
   }
 
   /* ---------------- 注册 ---------------- */
@@ -749,7 +394,7 @@
   }
 
   var regBusy = false;
-  function doRegister(u, display, pw, key, pass) {
+  function doRegister(u, display, pw, key) {
     clearAuthError();
     if (SERVER_MODE) {
       if (regBusy) return;
@@ -783,78 +428,11 @@
       });
       return;
     }
-    if (!validateUsername(u)) { authError("用户名需为 2-20 位小写字母/数字/_/-"); return; }
-    if (!display || display.length > 20) { authError("昵称不能为空且不超过 20 字"); return; }
-    if (!pw || pw.length < 6) { authError("密码至少 6 位"); return; }
-    if (findUser(u)) { authError("用户名已被占用"); return; }
-    if (!siteConfig.site.allowRegister && !key) { authError("站点当前未开放注册，请联系站长"); return; }
-
-    /* 作者在注册表单里直接填写作口令: 先就地校验并缓存, 免得提交后弹窗再出错 */
-    if (pass) {
-      var ur = tryUnlock(siteConfig.tokenEnc, pass);
-      if (!ur) {
-        authError("写作口令不正确，注册未提交。\n> 口令区分大小写，请让站长原样复制给你（粘贴最稳妥，空格/全角字符会自动纠正）。\n> 站长可在 管理后台 → 系统配置 点【验证令牌与口令】确认当前口令。");
-        return;
-      }
-      cfg.token = ur.token;
-      setPass(ur.pass);
-    }
-
-    var isFounder = !!(key && siteConfig.setupKey && key === siteConfig.setupKey);
-    var hasAdmin = users.some(function (x) { return x.role === "admin"; });
-
-    if (key && !isFounder) { authError("设立密钥不正确"); return; }
-    if (isFounder && hasAdmin) { authError("站点已有站长账号，设立密钥仅用于首次创建"); return; }
-
-    var salt = makeSalt();
-    var newUser = {
-      u: u,
-      salt: salt,
-      hash: hashPw(salt, pw),
-      display: display,
-      bio: "",
-      role: isFounder ? "admin" : "pending",
-      joined: today()
-    };
-
-    updateUsers(function (arr) {
-      /* 去重后追加 */
-      for (var i = arr.length - 1; i >= 0; i--) if (arr[i].u === u) arr.splice(i, 1);
-      arr.push(newUser);
-    }, "chore(gl-universe): 注册账号 " + u + (isFounder ? " (站长)" : " (待审核)") + " by " + u).then(function () {
-      users.push(newUser);
-      if (isFounder) {
-        toast("站长账号已创建");
-        setAuth(newUser);
-      } else {
-        toast("注册成功，等待站长审核");
-        $("#a-u").value = u;
-        switchAuthTab("login");
-        $("#a-p").focus();
-      }
-    }).catch(function (e) {
-      var m = (e && e.message ? String(e.message) : String(e || "未知错误"));
-      var hint;
-      if (e && e.hint) {
-        hint = "\n> " + e.hint;
-      } else if (/口令|未输入|Unlock/i.test(m)) {
-        hint = "\n> 注册需要写入权限：请输入站长提供的【写作口令】（与作者保存内容时输入的同一口令）。\n> 口令区分大小写，粘贴最稳妥（空格/全角字符会自动纠正）。仍失败时请站长在 管理后台 → 系统配置 点【验证令牌与口令】。";
-      } else if (e.status === 401 || /令牌无效|Bad credentials/i.test(m)) {
-        hint = "\n> GitHub 令牌已失效（可能已过期或被吊销）。请站长在 管理后台 → 系统配置 填入新令牌并保存。";
-      } else if (e.status === 403 || /权限不足|not accessible|Resource not accessible/i.test(m)) {
-        hint = "\n> 令牌权限不足：请在 GitHub 确认令牌勾选了 Contents: Read and write 与 Actions: Read and write，且未被限流。";
-      } else if (/Failed to fetch|NetworkError|无法连接|发布超时|超时|network|api\.github\.com/i.test(m)) {
-        hint = "\n> 该设备网络无法连接 GitHub API（api.github.com）。请检查网络 / 代理后重试。";
-      } else {
-        hint = "\n> 站点写入令牌未配置或无效时无法注册，请联系站长（可让站长查看 GitHub Actions 日志定位原因）。";
-      }
-      authError("注册失败: " + m + hint);
-    });
   }
 
   /* ---------------- 站长初始化 ---------------- */
 
-  function doBootstrap(key, token, u, display, pw) {
+  function doBootstrap(key, u, display, pw) {
     clearAuthError();
     if (SERVER_MODE) {
       if (!key || !u || !display || !pw) { authError("初始化需填写设立密钥、站长账号与密码"); return; }
@@ -870,41 +448,6 @@
       });
       return;
     }
-    if (!key || !token || !u || !display || !pw) { authError("初始化需填写全部字段"); return; }
-    if (!validateUsername(u)) { authError("站长用户名需为 2-20 位小写字母/数字/_/-"); return; }
-    if (pw.length < 6) { authError("密码至少 6 位"); return; }
-
-    cfg.token = token;
-    var salt = makeSalt();
-    var founder = {
-      u: u, salt: salt, hash: hashPw(salt, pw),
-      display: display, bio: "站长", role: "admin", joined: today()
-    };
-
-    var configJson = JSON.stringify({
-      version: 1,
-      site: { name: siteConfig.site.name || "GL 层群宇宙", allowRegister: true },
-      setupKey: key,
-      token: "",
-      tokenEnc: encryptToken(token, key)
-    }, null, 2);
-
-    putFile(cfg.path + "/" + CONFIG_FILE, configJson, null, "chore(gl-universe): 站点初始化 by " + u).then(function () {
-      siteConfig.setupKey = key;
-      siteConfig.token = token;
-      siteConfig.tokenEnc = encryptToken(token, key);
-      setPass(key);
-      return updateUsers(function (arr) {
-        for (var i = arr.length - 1; i >= 0; i--) if (arr[i].u === u) arr.splice(i, 1);
-        arr.push(founder);
-      }, "chore(gl-universe): 创建站长账号 " + u + " by " + u);
-    }).then(function () {
-      users.push(founder);
-      toast("站点初始化完成");
-      setAuth(founder);
-    }).catch(function (e) {
-      authError("初始化失败: " + (e.message || e) + "\n> 提示: 请确认令牌对 content/ 目录有读写权限。");
-    });
   }
 
   /* ================= 视图切换 ================= */
@@ -992,7 +535,7 @@
     var meta = $("#list-meta");
     var errBox = $("#list-error");
     var emptyEl = $("#empty-state");
-    if (showBusy) meta.textContent = SERVER_MODE ? "正在从服务器拉取 ..." : "正在从 GitHub 拉取 ...";
+    if (showBusy) meta.textContent = "正在从服务器拉取 ...";
     errBox.classList.add("hidden");
     return listDir(currentDir()).then(function (arr) {
       if (my !== listSeq) return null; /* 旧响应作废, 防止慢响应覆盖新列表 */
@@ -1036,9 +579,9 @@
   function bulkDelete() {
     var paths = Object.keys(selectedPaths);
     if (!paths.length) { toast("先勾选要删除的条目", true); return; }
-    modal("批量删除", "确定删除选中的 <b>" + paths.length + "</b> 个条目？<br>该操作会提交到 GitHub，不可撤销。", "删除", function () {
+    modal("批量删除", "确定删除选中的 <b>" + paths.length + "</b> 个条目？<br>该操作会直接提交到本站服务器，不可撤销。", "删除", function () {
       var names = listItems.filter(function (x) { return selectedPaths[x.path]; }).map(function (x) { return x.name; });
-      /* 一次提交全部删除(服务端一组 payload / GitHub 一次工作流), 不再逐条发布 */
+      /* 一次提交全部删除(服务端一次 /api/save 带全部 dels), 不再逐条发布 */
       actionPublish({ files: [], dels: paths, message: "chore(gl-universe): 批量删除 " + names.join(", ") + " by " + auth.u }).then(function () {
         toast("已删除 " + paths.length + " 条");
         resetSelection();
@@ -1536,7 +1079,7 @@
     }).then(function () { return slug; });
   }
 
-  /* w/index.html 为动态索引(windex.js 运行时从 GitHub API 拉取),
+  /* w/index.html 为动态索引(windex.js 运行时从 /api/pages 拉取),
      不再执行静态重建 - 避免覆盖丢失 CSP/版本参数与动态渲染 */
   function rebuildIndex() {
     return Promise.resolve([]);
@@ -1648,7 +1191,12 @@
       loadList(false);
     }).catch(function (e) {
       var m = e && e.message ? String(e.message) : String(e || "");
-      var hint = writeErrorHint(e);
+      var hint = "";
+      if (e && (e.status === 401 || e.status === 403)) {
+        hint = "> 登录状态可能已失效或权限不足，请重新登录后再试。";
+      } else if (/Failed to fetch|NetworkError|network|timeout|超时/i.test(m)) {
+        hint = "> 保存失败多为网络或站点后端不可用，请稍后重试（内容仍在草稿里，不会丢）。";
+      }
       if (hint) {
         modal("保存失败", esc(m) + "<br>" + esc(hint), "知道了", null, false);
         return;
@@ -1847,108 +1395,24 @@
       }
       return;
     }
-    if (op === "ok") {
-      updateUsers(function (arr) {
-        arr.forEach(function (x) { if (x.u === u2) x.role = "author"; });
-      }, "chore(gl-universe): 批准注册 " + u2 + " by " + auth.u).then(function () {
-        users.forEach(function (x) { if (x.u === u2) x.role = "author"; });
-        toast("已批准 " + u2);
-        renderAdmin();
-      }).catch(function (e2) { toast("操作失败: " + (e2.message || e2), true); });
-    } else if (op === "rej") {
-      modal("拒绝注册", "确定拒绝 <b>" + esc(u2) + "</b> 的注册申请并删除记录？", "拒绝", function () {
-        updateUsers(function (arr) {
-          for (var i = arr.length - 1; i >= 0; i--) if (arr[i].u === u2) arr.splice(i, 1);
-        }, "chore(gl-universe): 拒绝注册 " + u2 + " by " + auth.u).then(function () {
-          users = users.filter(function (x) { return x.u !== u2; });
-          toast("已拒绝");
-          renderAdmin();
-        }).catch(function (e2) { toast("操作失败: " + (e2.message || e2), true); });
-      }, true);
-    } else if (op === "role") {
-      if (u2 === (auth && auth.u)) { toast("不能修改自己的角色", true); renderAdmin(); return; }
-      var role = el.value;
-      modal("修改角色", "将 <b>" + esc(u2) + "</b> 的角色改为 <b>" + esc(roleLabel(role)) + "</b>？", "确认", function () {
-        updateUsers(function (arr) {
-          arr.forEach(function (x) { if (x.u === u2) x.role = role; });
-        }, "chore(gl-universe): 修改权限 " + u2 + " → " + role + " by " + auth.u).then(function () {
-          users.forEach(function (x) { if (x.u === u2) x.role = role; });
-          toast("已更新 " + u2);
-          renderAdmin();
-        }).catch(function (e2) { toast("操作失败: " + (e2.message || e2), true); });
-      }, false, false, "password", function () { renderAdmin(); });
-    } else if (op === "pw") {
-      modal("重置密码", "为 <b>" + esc(u2) + "</b> 设置新密码（至少 6 位）:", "重置", function (pw) {
-        if (!pw || pw.length < 6) { toast("密码至少 6 位", true); return; }
-        var salt = makeSalt();
-        updateUsers(function (arr) {
-          arr.forEach(function (x) { if (x.u === u2) { x.salt = salt; x.hash = hashPw(salt, pw); } });
-        }, "chore(gl-universe): 重置密码 " + u2 + " by " + auth.u).then(function () {
-          toast("密码已重置");
-          renderAdmin();
-        }).catch(function (e2) { toast("操作失败: " + (e2.message || e2), true); });
-      }, true, true);
-    } else if (op === "del") {
-      if (u2 === (auth && auth.u)) { toast("不能删除当前登录的账号", true); return; }
-      modal("删除用户", "确定删除用户 <b>" + esc(u2) + "</b>？其页面将保留（作者署名不变）。", "删除", function () {
-        updateUsers(function (arr) {
-          for (var i = arr.length - 1; i >= 0; i--) if (arr[i].u === u2) arr.splice(i, 1);
-        }, "chore(gl-universe): 删除用户 " + u2 + " by " + auth.u).then(function () {
-          users = users.filter(function (x) { return x.u !== u2; });
-          toast("已删除");
-          renderAdmin();
-        }).catch(function (e2) { toast("操作失败: " + (e2.message || e2), true); });
-      }, true);
-    }
   }
 
   /* ---------------- 系统配置 ---------------- */
-
-  function updatePassStatus() {
-    var el = $("#c-pass-status");
-    if (!el) return;
-    var p = getPass();
-    el.textContent = p ? "本机已缓存写作口令（" + p.length + " 个字符）· 其他设备要输入完全相同的口令" : "本机未缓存写作口令";
-  }
 
   function fillConfigForm() {
     $("#c-name").value = siteConfig.site.name;
     $("#c-reg").checked = !!siteConfig.site.allowRegister;
     if ($("#c-lux")) $("#c-lux").checked = siteConfig.site.lux !== false;
-    /* 服务端模式下, 令牌/写作口令/仓库/路径均不再需要, 隐藏对应输入组 */
+    /* 站点数据全部由自建服务托管: 令牌 / 写作口令 / 仓库 / 路径 均已废弃 */
     ["#c-token", "#c-pass", "#c-repo", "#c-path"].forEach(function (sel) {
       var el = $(sel);
       if (!el) return;
       var fg = el.closest(".fgroup");
-      if (fg) fg.classList.toggle("hidden", SERVER_MODE);
+      if (fg) fg.classList.add("hidden");
     });
-    $("#c-token").value = "";
-    $("#c-token").placeholder = siteConfig.tokenEnc ? "已加密保存（留空=不修改；填入新令牌=更换）" : "github_pat_... 或 ghp_...";
-    $("#c-pass").value = getPass() || "";
-    $("#c-key").value = siteConfig.setupKey;
-    $("#c-repo").value = cfg.repo;
-    $("#c-path").value = cfg.path;
-    updatePassStatus();
+    if ($("#c-key")) $("#c-key").value = siteConfig.setupKey || "";
   }
 
-  /* 把写入失败的原因翻译成可执行的下一步(尤其 Bad credentials = 令牌失效) */
-  function writeErrorHint(e) {
-    var m = e && e.message ? String(e.message) : String(e || "");
-    var st = e && e.status;
-    if (st === 401 || /Bad credentials|令牌无效/i.test(m)) {
-      return "\n> 写入令牌已失效（GitHub 返回 Bad credentials：令牌过期或被吊销）。\n> 修复：GitHub → Settings → Developer settings → Personal access tokens 生成新令牌（经典令牌勾选 repo + workflow；Fine-grained 勾选本站仓库 + Contents/Actions 读写）→ 到 管理后台 → 系统配置 粘贴到「写入令牌」栏、填写作口令 → 点【验证令牌与口令】→ 保存配置。";
-    }
-    if (st === 403 || /Resource not accessible|权限不足|not accessible/i.test(m)) {
-      return "\n> 令牌权限不足：需 Contents: Read and write 与 Actions: Read and write（经典令牌勾 repo + workflow）。";
-    }
-    if (/发布超时|Failed to fetch|network|timeout|超时/i.test(m)) {
-      return "\n> 网络问题：该设备连不上 api.github.com 或等不到工作流结果，换网络/代理后重试。";
-    }
-    if (/发布失败/.test(m)) {
-      return "\n> 工作流失败：去 GitHub Actions 看日志，常见原因是 GL_DEPLOY_TOKEN secret 未配置或已失效。";
-    }
-    return "";
-  }
 
   var cfgSaving = false;
   function saveConfig() {
@@ -1979,189 +1443,27 @@
       });
       return;
     }
-    siteConfig.site.name = $("#c-name").value.trim() || "GL 层群宇宙";
-    siteConfig.site.allowRegister = $("#c-reg").checked;
-    siteConfig.site.lux = $("#c-lux").checked;
-    var newToken = $("#c-token").value.trim();    var pass = normPass($("#c-pass").value);
-    if (newToken && !pass) pass = normPass(getPass() || "");
-    if (newToken && !pass) {
-      res.className = "s-result err";
-      res.textContent = "> 请输入写作口令（用于加密令牌）。";
-      return;
-    }
-
-    /* 统一在此提交配置（口令处理完成后调用） */
-    var doWrite = function () {
-      if (cfgSaving) return;
-      cfgSaving = true;
-      var cbtn2 = $("#c-save");
-      if (cbtn2) { cbtn2.disabled = true; cbtn2.textContent = "保存中…"; }
-      siteConfig.setupKey = $("#c-key").value.trim();
-      cfg.repo = cleanStr($("#c-repo").value) || DEFAULTS.repo;
-      cfg.path = (cleanStr($("#c-path").value) || DEFAULTS.path).replace(/\/+$/, "");
-      saveMeta();
-      var configJson = JSON.stringify({
-        version: 1,
-        site: siteConfig.site,
-        setupKey: siteConfig.setupKey,
-        token: siteConfig.token,
-        tokenEnc: siteConfig.tokenEnc
-      }, null, 2);
-      putFile(cfg.path + "/" + CONFIG_FILE, configJson, null, "chore(gl-universe): 更新站点配置 by " + auth.u).then(function () {
-        res.className = "s-result ok";
-        res.textContent = "> 配置已保存并提交到 GitHub";
-        toast("配置已保存");
-        updatePassStatus();
-      }).catch(function (e) {
-        var m = e && e.message ? String(e.message) : String(e || "");
-        res.className = "s-result err";
-        res.textContent = "> 保存失败: " + m + writeErrorHint(e);
-        toast("配置保存失败", true);
-      }).then(function () {
-        cfgSaving = false;
-        if (cbtn2) { cbtn2.disabled = false; cbtn2.textContent = "保存配置"; }
-      });
-    };
-
-    if (newToken) {
-      /* 换了新令牌: 直接用新口令加密 */
-      siteConfig.tokenEnc = encryptToken(newToken, pass);
-      siteConfig.token = "";
-      cfg.token = newToken;
-      setPass(pass);
-      doWrite();
-      return;
-    }
-
-    if (pass) {
-      /* 仅更新写作口令: 必须先能解开现有令牌, 否则静默不生效(曾导致作者拿到错误口令) */
-      var hit = tryUnlock(siteConfig.tokenEnc, pass);
-      if (hit) {
-        /* 栏内口令与当前令牌匹配: 原样重加密(结果不变, 无副作用) */
-        siteConfig.tokenEnc = encryptToken(hit.token, hit.pass);
-        cfg.token = hit.token;
-        setPass(hit.pass);
-        doWrite();
-        return;
-      }
-      if (cfg.token && isValidToken(cfg.token)) {
-        /* 本会话已解锁令牌: 用新口令重新加密 */
-        siteConfig.tokenEnc = encryptToken(cfg.token, pass);
-        setPass(pass);
-        doWrite();
-        return;
-      }
-      /* 会话未解锁且新口令解不开现有令牌: 必须索取当前口令 */
-      modal("当前写作口令", "修改写作口令需要用【当前】口令解锁令牌（与作者保存内容时使用的口令相同）。请输入当前口令：", "确定", function (old) {
-        var h0 = old ? tryUnlock(siteConfig.tokenEnc, old) : null;
-        if (!h0) {
-          res.className = "s-result err";
-          res.textContent = "> 当前口令不正确，未修改写作口令。若已忘记口令，请在 GitHub 重新生成令牌，再在「写入令牌」栏填入新令牌并连同新口令一起保存。";
-          return;
-        }
-        siteConfig.tokenEnc = encryptToken(h0.token, pass);
-        cfg.token = h0.token;
-        setPass(pass);
-        res.className = "s-result";
-        res.textContent = "> 写作口令已更新，正在提交配置 ...";
-        doWrite();
-      }, false, true, "text");
-      return;
-    }
-
-    /* 未动口令: 直接保存其余配置 */
-    doWrite();
   }
 
-  /* 管理员自助诊断: 验证「写作口令 + 写入令牌」能否真正完成一次写入（空提交, 不改动任何文件） */
+  /* 管理员自助诊断: 检查自建后端是否可用 */
   function verifyTokenAndPass() {
     var res = $("#c-result");
-    if (SERVER_MODE) {
-      apiFetch("/health").then(function (j) {
-        res.className = "s-result ok";
-        res.textContent = "> 后端连接正常（" + (j.site || "GL 层群宇宙") + "，共 " + (j.pages || 0) + " 个页面）\n> 提示：服务端模式下写作权限由账号密码控制，不再需要写作口令。";
-      }).catch(function (e) {
-        res.className = "s-result err";
-        res.textContent = "> 后端连接失败: " + (e && e.message ? e.message : e);
-      });
-      return;
-    }
-    var lines = [];    var aborted = false;
-    function show(kind) {
-      res.className = "s-result" + (kind === "err" ? " err" : kind === "ok" ? " ok" : "");
-      res.textContent = lines.join("\n");
-    }
-    function stop(msg, tips) {
-      lines.push("[x] " + msg);
-      if (tips) lines.push("→ " + tips);
-      show("err");
-      aborted = true;
-    }
-    var pass = normPass($("#c-pass").value);
-    var tok = $("#c-token").value.trim();
-    if (tok) {
-      lines.push("· 用输入框里的新令牌验证");
-    } else if (siteConfig.tokenEnc) {
-      var hit = tryUnlock(siteConfig.tokenEnc, pass);
-      if (!hit) {
-        stop("写作口令错误：本机输入的口令解不开云端加密令牌", "把站长本机能用的口令原样复制过来（半角、无首尾空格）；或直接填入新令牌再验证");
-        return;
-      }
-      tok = hit.token;
-      lines.push("[ok] 写作口令正确（已解锁云端令牌）");
-    } else {
-      stop("站点还没有配置写入令牌", "请先填入 GitHub 令牌再验证");
-      return;
-    }
-    lines.push("… 正在检查令牌与仓库权限");
-    show();
-    var H = { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json" };
-    function authGet(url) { return safeFetch(url, { headers: H }); }
-
-    authGet("https://api.github.com/repos/" + cfg.repo).then(function (r) {
-      if (r.status === 401) { stop("令牌无效：GitHub 不认识这个令牌（过期 / 吊销 / 粘贴不完整）", "GitHub → Settings → Developer settings → Personal access tokens 重新生成，勾选 repo 与 workflow"); return null; }
-      if (r.status === 403) { stop("令牌无权访问仓库 " + cfg.repo + "（Resource not accessible）", "fine-grained 令牌要在 Repository access 里勾选 " + cfg.repo + "，并给 Contents、Actions 读写权限"); return null; }
-      if (!r.ok) { stop("无法访问仓库 " + cfg.repo + "（HTTP " + r.status + "）", "检查「仓库」栏是否填错"); return null; }
-      lines.push("[ok] 令牌有效，可访问仓库 " + cfg.repo);
-      show();
-      return authGet("https://api.github.com/repos/" + cfg.repo + "/contents/" + encPath(cfg.path));
-    }).then(function (r) {
-      if (aborted || r === null) return null;
-      if (r.ok) lines.push("[ok] 令牌可读取 content 目录（Contents 权限正常）");
-      else if (r.status === 404) lines.push("△ content 目录读取返回 404（目录还不存在时属正常）");
-      else { stop("令牌读不到 content 目录（HTTP " + r.status + "）", "令牌缺少 Contents 权限"); return null; }
-      lines.push("… 正在真实触发一次发布工作流（空提交，不会改动文件）");
-      show();
-      return dispatchPayload(tok, { files: [], dels: [], message: "chore(gl-universe): 写入令牌自检 by " + auth.u }).then(function () {
-        return waitForRun(90000);
-      });
-    }).then(function () {
-      if (aborted) return;
-      lines.push("[ok] 发布工作流运行成功：令牌 → 工作流 → 提交 全链路可用");
-      lines.push("→ 勾选「显示明文」核对口令，再用【复制口令】发给作者");
-      show("ok");
+    apiFetch("/health").then(function (j) {
+      res.className = "s-result ok";
+      res.textContent = "> 后端连接正常（" + (j.site || "GL 层群宇宙") + "，共 " + (j.pages || 0) + " 个页面）\n> 写作权限由账号密码控制, 写入直接落到本站服务器。";
     }).catch(function (e) {
-      if (aborted || !e) return;
-      if (e.status === 401 || e.status === 403 || e.status === 404) {
-        stop("无法触发发布工作流（HTTP " + e.status + "）", "令牌缺少 Actions: Read and write，或 publish.yml 不在默认分支");
-      } else if (/发布超时/.test(e.message || "")) {
-        lines.push("△ 工作流 90 秒内未完成（网络慢或 GitHub 繁忙），稍后再点一次验证");
-        show();
-      } else {
-        stop(e.message || String(e));
-      }
+      res.className = "s-result err";
+      res.textContent = "> 后端连接失败: " + (e && e.message ? e.message : e);
     });
   }
 
   function clearLocalCache() {
-    clearPass();
     clearSession();
-    cfg.token = "";
+    try { sessionStorage.clear(); } catch (e) { /* 忽略 */ }
     if ($("#c-pass")) $("#c-pass").value = "";
     if ($("#c-token")) $("#c-token").value = "";
-    updatePassStatus();
     $("#c-result").className = "s-result ok";
-    $("#c-result").textContent = "> 已清除本机缓存的口令与登录状态。刷新页面后需重新登录，本设备需要重新输入写作口令。";
+    $("#c-result").textContent = "> 已清除本机缓存（登录状态 + 内容缓存）。刷新页面后需重新登录。";
     toast("本机缓存已清除");
   }
 
@@ -2246,9 +1548,9 @@
     if (em) em.value = (auth && auth.email) || "";
     renderAvatarPreview();
     refreshEmailStatus();
-    /* 静态镜像(GitHub 模式)没有 /api 后端, 无法上传图片; 文字头像仍可用 */
-    if ($("#p-avatar-upload")) $("#p-avatar-upload").classList.toggle("hidden", !SERVER_MODE);
-    if ($("#p-avatar-clear")) $("#p-avatar-clear").textContent = SERVER_MODE ? "移除" : "清空文字头像";
+    /* 头像上传由自建服务 /api/profile 处理(图片会存到 content/avatars/) */
+    if ($("#p-avatar-upload")) $("#p-avatar-upload").classList.remove("hidden");
+    if ($("#p-avatar-clear")) $("#p-avatar-clear").textContent = "移除";
   }
 
   function refreshEmailStatus() {
@@ -2302,33 +1604,6 @@
       });
       return;
     }
-    /* 静态镜像模式: 头像只支持文字(图片需 /api 后端), 变更后的文字头像写入 users.json */
-    updateUsers(function (arr) {
-      arr.forEach(function (x) {
-        if (x.u !== auth.u) return;
-        x.display = display;
-        x.bio = bio;
-        if (avatarRemove) x.avatar = "";
-        else if (avatarTextDirty) x.avatar = avatar;
-      });
-    }, "chore(gl-universe): 更新资料 " + auth.u + " by " + auth.u).then(function () {
-      auth.display = display;
-      auth.bio = bio;
-      auth.avatar = avatarRemove ? "" : (avatarTextDirty ? avatar : (auth.avatar || ""));
-      pendingAvatar = null;
-      avatarRemove = false;
-      avatarTextDirty = false;
-      users.forEach(function (x) { if (x.u === auth.u) { x.display = display; x.bio = bio; x.avatar = auth.avatar; } });
-      $("#user-chip").innerHTML = chipHTML(auth);
-      renderAvatarPreview();
-      res.className = "s-result ok";
-      res.textContent = "> 资料已更新";
-      toast("资料已更新");
-    }).catch(function (e) {
-      var m = e && e.message ? String(e.message) : String(e || "");
-      res.className = "s-result err";
-      res.textContent = "> 保存失败: " + m + writeErrorHint(e);
-    });
   }
 
   /* ================= 弹窗（支持输入） ================= */
@@ -2409,11 +1684,11 @@
     e.preventDefault();
     var pw = $("#r-p").value;
     if (pw !== $("#r-p2").value) { authError("两次输入的密码不一致"); return; }
-    doRegister($("#r-u").value.trim().toLowerCase(), $("#r-d").value.trim(), pw, $("#r-key").value.trim(), $("#r-pass").value);
+    doRegister($("#r-u").value.trim().toLowerCase(), $("#r-d").value.trim(), pw, $("#r-key").value.trim());
   });
   $("#form-bootstrap").addEventListener("submit", function (e) {
     e.preventDefault();
-    doBootstrap($("#b-key").value.trim(), $("#b-token").value.trim(), $("#b-u").value.trim().toLowerCase(), $("#b-d").value.trim(), $("#b-p").value);
+    doBootstrap($("#b-key").value.trim(), $("#b-u").value.trim().toLowerCase(), $("#b-d").value.trim(), $("#b-p").value);
   });
 
   /* ---- 忘记密码（邮箱验证码重置） ---- */
@@ -2432,7 +1707,6 @@
     var res = $("#fg-result");
     var u = $("#fg-u").value.trim();
     var email = $("#fg-email").value.trim();
-    if (!SERVER_MODE) { res.className = "s-result err"; res.textContent = "> 当前为静态镜像模式，不支持邮箱找回密码"; return; }
     if (!u || !email) { res.className = "s-result err"; res.textContent = "> 请填写用户名与绑定邮箱"; return; }
     var btn = this;
     btn.disabled = true;
@@ -2452,7 +1726,6 @@
     var u = $("#fg-u").value.trim();
     var code = $("#fg-code").value.trim();
     var pass = $("#fg-p").value;
-    if (!SERVER_MODE) { res.className = "s-result err"; res.textContent = "> 当前为静态镜像模式，不支持邮箱找回密码"; return; }
     if (!u || !code || !pass) { res.className = "s-result err"; res.textContent = "> 请填写用户名 / 验证码 / 新密码"; return; }
     if (pass.length < 6) { res.className = "s-result err"; res.textContent = "> 新密码至少 6 位"; return; }
     var btn = $("#fg-reset");
@@ -2587,31 +1860,14 @@
   });
 
   $("#c-save").addEventListener("click", saveConfig);
-  $("#c-verify").addEventListener("click", verifyTokenAndPass);
+  if ($("#c-verify")) $("#c-verify").addEventListener("click", verifyTokenAndPass);
   $("#c-clear").addEventListener("click", clearLocalCache);
-  $("#c-show").addEventListener("change", function () {
-    var t = this.checked ? "text" : "password";
-    $("#c-token").type = t;
-    $("#c-pass").type = t;
-  });
-  $("#c-copy").addEventListener("click", function () {
-    var p = normPass($("#c-pass").value) || normPass(getPass() || "");
-    if (!p) { toast("本机没有缓存口令，请先在上方填写", true); return; }
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(p).then(function () { toast("写作口令已复制"); }, function () { toast("复制失败，请手动选中复制", true); });
-      } else {
-        $("#c-pass").select();
-        toast("已选中，请按 Ctrl+C 复制");
-      }
-    } catch (e) { toast("复制失败，请手动选中复制", true); }
-  });
   $("#c-reset").addEventListener("click", function () {
-    cfg = { repo: DEFAULTS.repo, path: DEFAULTS.path, token: siteConfig.token };
+    cfg = { path: DEFAULTS.path };
     saveMeta();
     fillConfigForm();
     $("#c-result").className = "s-result ok";
-    $("#c-result").textContent = "> 已恢复默认仓库与路径（站点配置不变）。";
+    $("#c-result").textContent = "> 已恢复默认内容目录（站点配置不变）。";
   });
 
   /* 资料 */
@@ -2679,7 +1935,6 @@
   if ($("#p-email-send")) $("#p-email-send").addEventListener("click", function () {
     var email = $("#p-email").value.trim();
     var btn = this;
-    if (!SERVER_MODE) { emailRes(false, "当前为静态镜像模式，不支持绑定邮箱"); return; }
     if (!email) { emailRes(false, "请先填写邮箱"); return; }
     btn.disabled = true;
     apiFetch("/email/send-code", { body: JSON.stringify({ email: email }) }).then(function (j) {
@@ -2694,7 +1949,6 @@
     var email = $("#p-email").value.trim();
     var code = $("#p-email-code").value.trim();
     var btn = this;
-    if (!SERVER_MODE) { emailRes(false, "当前为静态镜像模式，不支持绑定邮箱"); return; }
     if (!email || !code) { emailRes(false, "请填写邮箱与验证码"); return; }
     btn.disabled = true;
     apiFetch("/email/verify", { body: JSON.stringify({ code: code }) }).then(function (j) {
@@ -2709,7 +1963,6 @@
     }).then(function () { btn.disabled = false; });
   });
   if ($("#p-email-unbind")) $("#p-email-unbind").addEventListener("click", function () {
-    if (!SERVER_MODE) { toast("当前为静态镜像模式，不支持解绑邮箱", true); return; }
     modal("解绑邮箱", "解绑后将不能用邮箱找回密码。请输入当前登录密码确认。", "解绑", function (pw) {
       if (!pw) { toast("请输入密码", true); return; }
       apiFetch("/email/unbind", { body: JSON.stringify({ pass: pw }) }).then(function () {
@@ -2782,20 +2035,9 @@
       $("#bootstrap").classList.add("hidden");
     }
     switchAuthTab("login");
-    if (SERVER_MODE) loadCaptcha();
+    loadCaptcha();
   }
 
-  /* 服务端模式下, 隐藏 GitHub/写作口令 专用的 UI */
-  function hideGithubUi() {
-    ["#b-token", "#r-pass"].forEach(function (sel) {
-      var el = $(sel);
-      if (!el) return;
-      var fg = el.closest(".fgroup");
-      if (fg) fg.classList.add("hidden");
-    });
-    var note = $("#bootstrap .bootstrap-note");
-    if (note) note.textContent = "作为站长，请完成一次性初始化：设置设立密钥 + 创建站长账号。之后一切管理都在后台完成。";
-  }
 
   /* 奢华金边框开关: 根据站点配置给 body 加 .lux 类 */
   function applyLux() {
@@ -2807,9 +2049,8 @@
   function boot() {
     loadMeta();
     detectServer().then(function () {
-      if (SERVER_MODE) {
-        hideGithubUi();
-        return serverConfig().then(function () {
+      if (!SERVER_MODE) throw new Error("站点后端 /api 不可用（自建服务未启动或不可达）");
+      return serverConfig().then(function () {
           applyLux();
           return loadUsers().catch(function () { return []; });
         }).then(function () {
@@ -2823,27 +2064,6 @@
           showView("auth");
           renderAuthUI();
         });
-      }
-      /* 静态镜像(GitHub Pages 等, 无 /api 后端)时验证码不适用 */
-      if ($("#captcha-row")) $("#captcha-row").classList.add("hidden");
-      if ($("#a-forgot-link")) $("#a-forgot-link").classList.add("hidden"); /* 静态模式无邮件服务 */
-      return loadConfig().then(function () {
-        applyLux();
-        return loadUsers();
-      }).then(function () {
-        /* 会话恢复 */
-        var sess = null;
-        try { sess = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) { sess = null; }
-        if (sess && sess.u) {
-          var user = findUser(sess.u);
-          if (user) {
-            setAuth(user);
-            return;
-          }
-        }
-        showView("auth");
-        renderAuthUI();
-      });
     }).catch(function (e) {
       var st = $("#auth-status");
       st.textContent = "> 站点初始化失败: " + (e.message || e) + "\n> 请检查网络后刷新页面。";

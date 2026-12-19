@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#05080a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -110,15 +110,9 @@
         <input id="r-p2" class="finput mono" type="password" autocomplete="new-password" placeholder="••••••••">
       </div>
       <div class="fgroup">
-        <label class="flabel mono" for="r-pass">写作口令（可选，站长提供）</label>
-        <input id="r-pass" class="finput mono" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴或输入，填了本机就记住">
-        <div class="fhelp mono dim">解锁云端写入令牌用，区分大小写；粘贴最稳妥（空格/全角字符会自动纠正）。留空则提交时再询问。</div>
-      </div>
-      <div class="fgroup">
         <label class="flabel mono" for="r-key">设立密钥（可选，站长专用）</label>
         <input id="r-key" class="finput mono" type="password" autocapitalize="off" spellcheck="false" placeholder="仅当站长未创建账号时使用">
         <div class="fhelp mono dim">用设立密钥注册将直接成为站长（admin）。普通注册需站长审核。</div>
-        <div class="fhelp mono dim">提交后若提示输入「写作口令」：请填站长告知的口令（与保存内容时输入的相同，仅本机输入一次）。</div>
       </div>
       <button id="a-register" type="submit" class="btn btn-primary mono btn-block">提交注册</button>
     </form>
@@ -126,16 +120,11 @@
     <!-- 站长初始化 -->
     <div id="bootstrap" class="hidden">
       <div class="auth-sub mono amber">[!] 站点尚未创建站长账号</div>
-      <div class="bootstrap-note mono dim">作为仓库站长，请完成一次性初始化：设置设立密钥 + 填入 content 目录写入令牌 + 创建站长账号。之后一切管理都在后台完成。</div>
+      <div class="bootstrap-note mono dim">作为站长，请完成一次性初始化：设置设立密钥 + 创建站长账号。之后一切管理都在后台完成。</div>
       <form id="form-bootstrap" class="form" novalidate>
         <div class="fgroup">
           <label class="flabel mono" for="b-key">设立密钥（自己设一个，注册站长时要用）</label>
           <input id="b-key" class="finput mono" type="text" autocapitalize="off" spellcheck="false" placeholder="例如: GL-FOUNDER-2026">
-        </div>
-        <div class="fgroup">
-          <label class="flabel mono" for="b-token">写入令牌（GitHub Token，仅需 content/ 目录读写权限）</label>
-          <input id="b-token" class="finput mono" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_...">
-          <div class="fhelp mono dim">Fine-grained token → 仓库 lmxylyc/gerenzhuye → <b>Contents: Read and write</b> + <b>Actions: Read and write</b>（写入经 Actions 工作流以 git 提交，确保部署生效）。</div>
         </div>
         <div class="fgroup">
           <label class="flabel mono" for="b-u">站长用户名</label>
@@ -282,38 +271,16 @@
       <div class="fhelp mono dim">开关即时生效：保存后全站（首页/档案库/独立页/创作端口）同步切换，访客刷新页面即可看到。</div>
     </div>
     <div class="fgroup">
-      <label class="flabel mono" for="c-token">写入令牌（content/ 目录权限）</label>
-      <input id="c-token" class="finput mono" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <div class="fhelp mono dim">以「写作口令」加密后存入 site-config.json。令牌需 <b>Contents</b> 与 <b>Actions</b> 读写权限。留空=不修改。</div>
-    </div>
-    <div class="fgroup">
-      <label class="flabel mono" for="c-pass">写作口令（加密/解锁令牌用，仅存本机）</label>
-      <input id="c-pass" class="finput mono" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="如: gl-2026">
-      <div id="c-pass-status" class="fhelp mono dim">本机未缓存写作口令</div>
-      <label class="switch mono"><input id="c-show" type="checkbox"> 显示明文（核对 / 发给作者时用）</label>
-      <div class="btn-row">
-        <button id="c-verify" type="button" class="btn btn-ghost mono">验证令牌与口令</button>
-        <button id="c-copy" type="button" class="btn btn-ghost mono">复制口令</button>
-        <button id="c-clear" type="button" class="btn btn-ghost mono">清除本机缓存</button>
-      </div>
-      <div class="fhelp mono dim">其他设备报「口令错误」时：勾选显示明文核对，再点【验证令牌与口令】确认能真正写入，然后用【复制口令】把口令发给作者。</div>
-    </div>
-    <div class="fgroup">
       <label class="flabel mono" for="c-key">设立密钥（注册站长专用，用后请清空）</label>
       <input id="c-key" class="finput mono" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
     </div>
-    <div class="fgroup">
-      <label class="flabel mono" for="c-repo">仓库 (owner/repo)</label>
-      <input id="c-repo" class="finput mono" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
-    </div>
-    <div class="fgroup">
-      <label class="flabel mono" for="c-path">内容目录路径</label>
-      <input id="c-path" class="finput mono" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
-    </div>
     <div class="btn-row">
       <button id="c-save" type="button" class="btn btn-primary mono">保存配置</button>
+      <button id="c-verify" type="button" class="btn btn-ghost mono">检查后端连接</button>
+      <button id="c-clear" type="button" class="btn btn-ghost mono">清除本机缓存</button>
       <button id="c-reset" type="button" class="btn btn-ghost mono">恢复默认</button>
     </div>
+    <div class="fhelp mono dim">站点的账号、内容与图片都保存在本站服务器（自建服务 /api），不需要任何外部平台的令牌或口令。</div>
     <div id="c-result" class="s-result mono"></div>
   </div>
 </main>

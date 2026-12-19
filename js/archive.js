@@ -1,14 +1,14 @@
 /* ==========================================================
    GL 档案库 · 展示脚本
-   自建服务(/api)优先, 失败回退 GitHub Contents API;
-   sessionStorage 缓存 10 分钟(缓存键含数据源, 防止换源读旧缓存)。
+   数据只来自本站: 自建服务 /api 优先, 无 /api 时回退同源静态文件
+   (content/manifest.json + content/archives 与 content/docs) —— 不访问任何外部接口。
+   sessionStorage 缓存 10 分钟。
    筛选/搜索/页签状态写入 URL hash, 刷新/分享/返回可还原。
    ========================================================== */
 (function () {
   "use strict";
 
   var CFG = (window.GL && window.GL.config) || {};
-  var REPO = CFG.repo || "lmxylyc/gl-backrooms";
   var CONTENT_PATH = CFG.contentPath || "content";
   var CACHE_TTL = 10 * 60 * 1000;
 
@@ -18,12 +18,11 @@
   function cleanStr(s) {
     return String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, "").trim();
   }
-  if (params.get("repo")) REPO = cleanStr(params.get("repo"));
   if (params.get("path")) CONTENT_PATH = cleanStr(params.get("path"));
 
-  /* 缓存键拼上数据源, 避免 ?repo/?path 换源后读到旧缓存 */
+  /* 缓存键拼上内容目录, 避免 ?path 换目录后读到旧缓存 */
   function cacheKey() {
-    var s = REPO + "|" + CONTENT_PATH;
+    var s = CONTENT_PATH;
     var h = 0;
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return "gl_archive_cache_v2_" + h.toString(36);
@@ -61,52 +60,27 @@
   /* ================= 数据获取 ================= */
 
   function apiContents(dir) {
-    if (!REPO || typeof REPO !== "string") return Promise.reject(new Error("仓库配置无效，请检查 config.js 中的 repo 设置"));
     if (!dir || typeof dir !== "string") return Promise.reject(new Error("目录路径无效"));
-    /* 自建服务优先; 静态镜像无 /api 时回退 GitHub Contents API */
-    return safeFetch("/api/list?dir=" + encodeURIComponent(dir), { cache: "no-store" }).then(function (r) {
-      if (!r.ok) throw new Error("no-api");
-      return r.json();
-    }).then(function (j) {
-      if (!j || !Array.isArray(j.files)) throw new Error("no-api");
-      return j.files.map(function (f) { return { name: f.name, path: f.path, type: "file", size: f.size || 0 }; });
-    }).catch(function () {
-      return safeFetch("https://api.github.com/repos/" + REPO + "/contents/" + encPath(dir), {
-        headers: { Accept: "application/vnd.github+json" }
-      }).then(function (r) {
-        if (r.status === 404) return []; /* 目录不存在 = 空, 其余按错误抛给上层 */
-        if (!r.ok) throw new Error("GitHub 接口 HTTP " + r.status + (r.status === 403 ? "（可能已被限流）" : ""));
-        return r.json();
-      }).then(function (arr) {
-        return Array.isArray(arr) ? arr.filter(function (f) { return f.type === "file"; }) : [];
+    if (window.GL && window.GL.fetchDir) {
+      /* /api/list 优先, 回退同源静态清单 content/manifest.json */
+      return window.GL.fetchDir(dir).catch(function () {
+        throw new Error("目录读取失败（内容服务未就绪，请稍后重试）");
       });
-    });
+    }
+    return Promise.reject(new Error("目录读取失败（缺少 config.js 中的 GL.fetchDir）"));
   }
 
   function rawContent(path) {
     if (!path || typeof path !== "string") return Promise.reject(new Error("文件路径无效"));
-    if (!REPO || typeof REPO !== "string") return Promise.reject(new Error("仓库配置无效，请检查 config.js 中的 repo 设置"));
     var rel = "";
     if (CONTENT_PATH && path.indexOf(CONTENT_PATH + "/") === 0) {
       rel = "content/" + path.slice(CONTENT_PATH.length + 1);
     }
-    if (rel) {
-      return safeFetch(rel, { cache: "no-store" }).then(function (r) {
-        if (r.ok) return r.text();
-        throw new Error("HTTP " + r.status);
-      }).catch(function () {
-        return safeFetch("https://raw.githubusercontent.com/" + REPO + "/HEAD/" + encPath(path), { cache: "no-store" })
-          .then(function (r2) {
-            if (!r2.ok) throw new Error("HTTP " + r2.status);
-            return r2.text();
-          });
-      });
-    }
-    return safeFetch("https://raw.githubusercontent.com/" + REPO + "/HEAD/" + encPath(path), { cache: "no-store" })
-      .then(function (r) {
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.text();
-      });
+    var url = "/" + String(rel || path).replace(/^\/+/, "");
+    return safeFetch(url, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    });
   }
 
   function loadCache() {

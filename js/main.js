@@ -476,23 +476,17 @@
   }
 
   function loadArchiveIndexLegacy() {
-    var REPO = (window.GL && GL.config && GL.config.repo) || "lmxylyc/gl-backrooms";
-    return fetch("/api/list?dir=content/archives", { cache: "no-store" })
-      .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
-      .then(function (j) {
-        if (!j || !Array.isArray(j.files)) throw new Error("no-api");
-        return j.files.filter(function (f) { return /\.json$/.test(f.name); }).map(function (f) { return f.name; });
-      })
-      .catch(function () {
-        return fetch("https://api.github.com/repos/" + REPO + "/contents/content/archives", {
-          headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
-        }).then(function (r) {
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          return r.json();
-        }).then(function (arr) {
-          return (arr || []).filter(function (f) { return f.type === "file" && /\.json$/.test(f.name); })
-            .map(function (f) { return f.name; });
-        });
+    var dirP = (window.GL && window.GL.fetchDir)
+      ? window.GL.fetchDir("content/archives")
+      : fetch("/api/list?dir=content/archives", { cache: "no-store" })
+          .then(function (r) { if (!r.ok) throw new Error("no-api"); return r.json(); })
+          .then(function (j) {
+            if (!j || !Array.isArray(j.files)) throw new Error("no-api");
+            return j.files;
+          });
+    return dirP
+      .then(function (files) {
+        return (files || []).filter(function (f) { return /\.json$/.test(f.name); });
       })
       .then(archiveEntriesFromFiles)
       .then(function (list) {

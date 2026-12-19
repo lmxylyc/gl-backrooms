@@ -59,33 +59,22 @@
     return meta;
   }
 
-  /* 回退: 目录枚举 + 逐文件读取(GitHub Pages 等静态镜像) */
+  /* 回退(无 /api 时): 静态清单 content/manifest.json + 同源逐文件读取, 不访问任何外部接口 */
   function fromFiles() {
     var cfg = (window.GL && window.GL.config) || {};
-    var REPO = cleanStr(cfg.repo || "lmxylyc/gl-backrooms");
     var CONTENT = cleanStr(cfg.contentPath || "content");
 
     function listDir(dir) {
-      return safeFetch("/api/list?dir=" + encodeURIComponent(dir), { cache: "no-store" })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { return j && Array.isArray(j.files) ? j.files : null; })
-        .catch(function () { return null; })
-        .then(function (files) {
-          if (files) return files;
-          return safeFetch("https://api.github.com/repos/" + REPO + "/contents/" + encodeURIComponent(dir), {
-            headers: { Accept: "application/vnd.github+json" }
-          }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
-        });
+      if (window.GL && window.GL.fetchDir) {
+        return window.GL.fetchDir(dir).catch(function () { return []; });
+      }
+      return Promise.resolve([]);
     }
     function readTextOf(rel) {
       /* 用绝对路径, 页面在任意深度的地址下都不会取错 */
       return safeFetch("/" + String(rel).replace(/^\/+/, ""), { cache: "no-store" })
         .then(function (r) { if (r.ok) return r.text(); throw new Error("HTTP " + r.status); })
-        .catch(function () {
-          return safeFetch("https://raw.githubusercontent.com/" + REPO + "/HEAD/" + encodeURIComponent(CONTENT + "/" + rel.split("/").slice(1).join("/")), { cache: "no-store" })
-            .then(function (r2) { return r2.ok ? r2.text() : ""; })
-            .catch(function () { return ""; });
-        });
+        .catch(function () { return ""; });
     }
     function makeItem(type, f, meta) {
       if (!meta) return null;

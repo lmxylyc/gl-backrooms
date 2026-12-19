@@ -63,7 +63,7 @@
       '<html lang="zh-CN">\n' +
       '<head>\n' +
       '<meta charset="UTF-8">\n' +
-      '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data:; connect-src \'self\' https://api.github.com https://raw.githubusercontent.com; font-src \'self\' data:; object-src \'none\'; base-uri \'self\'; form-action \'self\'">\n' +
+      '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data:; connect-src \'self\'; font-src \'self\' data:; object-src \'none\'; base-uri \'self\'; form-action \'self\'">\n' +
       '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">\n' +
       '<meta name="theme-color" content="#05080a">\n' +
       '<meta name="description" content="' + escAttr(desc) + '">\n' +
