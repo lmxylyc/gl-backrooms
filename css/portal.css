@@ -282,6 +282,40 @@ body.page-leave #content {
 /* 焦点可见（键盘操作） */
 :focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; border-radius: 3px; }
 
+/* ---------- 背景站标物理玩具（canvas 在内容之下、视口底色之上） ---------- */
+#bg-logo-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;               /* 位于正文之下: 文字始终清晰, 图标从内容后面飘过 */
+  pointer-events: none;      /* 拖动由 window 上的命中测试接管, 不挡任何点击 */
+  display: block;
+}
+body.bg-dragging { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+body.bg-dragging #content { animation: none; }
+
+#bg-hint {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 1200;
+  padding: 6px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: rgba(5, 8, 10, 0.82);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--fg-dim);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#bg-hint.show { opacity: 1; transform: none; }
+
 /* ---------- 响应式（列数断点, 必须在基础规则之后） ---------- */
 @media (min-width: 760px) { .cat-grid { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 1180px) { .cat-grid { grid-template-columns: repeat(4, 1fr); } }

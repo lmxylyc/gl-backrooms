@@ -51,6 +51,9 @@
 
 <div id="progress-bar"></div>
 
+<!-- 背景站标（可拖动 / 甩出；手机倾斜与摇晃也会动）: 由 js/bg-logo.js 驱动 -->
+<canvas id="bg-logo-canvas" data-src="logo-mark.png" aria-hidden="true"></canvas>
+
 <!-- ============ 顶栏（版式参考 Backrooms 中文维基：横向导航 + 下拉） ============ -->
 <header id="topbar">
   <button id="nav-toggle" type="button" aria-label="菜单">≡</button>
@@ -249,9 +252,13 @@
 
 </main>
 
+<!-- 操作提示（5 秒后自动淡出） -->
+<div id="bg-hint" class="mono" aria-hidden="true">拖动背景图标可以甩出去 · 手机倾斜 / 摇晃也会动</div>
+
 <script src="js/config.js?v=20261219a"></script>
 <script src="js/catalog.js?v=20261220a"></script>
 <script src="js/portal.js?v=20261220a"></script>
 <script src="js/lux.js?v=20261213a"></script>
+<script src="js/bg-logo.js?v=20261220a" defer></script>
 </body>
 </html>
