@@ -133,8 +133,8 @@
       '<header class="p-top mono">\n' +
       '<a class="p-brand" href="../index.html" aria-label="R.O.R / GL 首页"><img class="tb-logo" src="../logo.png" width="384" height="150" alt="R.O.R / GL"></a>\n' +
       '<nav class="p-nav">\n' +
-      '<a href="overview.html#hero">概览</a>\n' +
-      '<a href="overview.html#ror">档案</a>\n' +
+      '<a href="index.html#hero">概览</a>\n' +
+      '<a href="index.html#ror">档案</a>\n' +
       '<a href="../archive.html" class="active">图书馆</a>\n' +
       '<a href="../editor/index.html?page=' + editParam + '">编辑本页</a>\n' +
       "</nav>\n" +
