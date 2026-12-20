@@ -1,7 +1,39 @@
 /* ==========================================================
    主页（总入口）· 版式参考 Wikidot Backrooms 首页模板
    只加结构样式, 配色/字体沿用 style.css 的终端主题变量
+   v2: 加入丝滑交互（入场、悬停、按压、骨架屏、进度条、减弱动效）
    ========================================================== */
+
+/* ---------- 动效基础 ---------- */
+html { scroll-behavior: smooth; }
+body { -webkit-tap-highlight-color: transparent; }
+
+#content { animation: glPageIn 0.42s cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+@keyframes glPageIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+body.page-leave #content {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+/* 逐个揭示（由 portal.js 加 .in） */
+.ru { opacity: 0; transform: translateY(12px); }
+.ru.in {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.5s cubic-bezier(0.2, 0.75, 0.25, 1),
+    transform 0.5s cubic-bezier(0.2, 0.75, 0.25, 1);
+  transition-delay: var(--d, 0ms);
+}
+
+/* 进度条（读取内容时滑动） */
+#progress-bar {
+  transition: width 0.35s cubic-bezier(0.2, 0.75, 0.25, 1), opacity 0.3s ease;
+}
 
 /* 页面标题块（Wikidot #page-title） */
 .page-title-block {
@@ -55,7 +87,7 @@
 }
 .sec-head .sh-note { color: var(--fg-faint); font-size: 11px; }
 
-/* 分类分流卡（层级 / 组织 / 人物 / 科技 / 事件 / 术语 / 其他） */
+/* ---------- 分类分流卡 ---------- */
 .cat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
@@ -70,13 +102,20 @@
   border-radius: var(--radius);
   background: var(--surface);
   text-decoration: none;
-  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+  will-change: transform;
+  transition:
+    border-color 0.22s ease,
+    background 0.22s ease,
+    box-shadow 0.26s ease,
+    transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .cat-card:hover {
   border-color: var(--jade);
   background: var(--surface-2);
-  transform: translateY(-2px);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(98, 216, 166, 0.1) inset;
 }
+.cat-card:active { transform: translateY(0) scale(0.988); }
 .cat-card .cc-top {
   display: flex;
   align-items: center;
@@ -87,7 +126,7 @@
   letter-spacing: 0.08em;
 }
 .cat-card .cc-key { color: var(--amber); border: 1px solid rgba(230, 182, 120, 0.32); border-radius: 2px; padding: 0 6px; }
-.cat-card .cc-count { color: var(--fg-faint); }
+.cat-card .cc-count { color: var(--fg-faint); font-variant-numeric: tabular-nums; }
 .cat-card .cc-name {
   font-family: var(--serif);
   font-size: 18px;
@@ -96,10 +135,18 @@
   letter-spacing: 0.04em;
 }
 .cat-card .cc-desc { font-size: 11.5px; line-height: 1.75; color: var(--fg-dim); }
-.cat-card .cc-go { font-family: var(--mono); font-size: 11px; color: var(--jade); margin-top: 2px; }
+.cat-card .cc-go {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--jade);
+  margin-top: 2px;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.22s ease;
+  will-change: transform;
+}
+.cat-card:hover .cc-go { transform: translateX(4px); }
 
-/* 最近归档列表 */
-.latest-list { list-style: none; margin: 0; padding: 0; }
+/* ---------- 最近归档列表 ---------- */
+.latest-list { list-style: none; margin: 0; padding: 0; min-height: 210px; }
 .latest-list li {
   display: flex;
   align-items: baseline;
@@ -107,8 +154,10 @@
   padding: 9px 2px;
   border-bottom: 1px dotted var(--line-dim);
   font-size: 12.5px;
+  transition: background 0.18s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .latest-list li:last-child { border-bottom: none; }
+.latest-list li:hover { background: rgba(120, 214, 174, 0.045); transform: translateX(2px); }
 .latest-list .ll-id {
   flex: none;
   font-family: var(--mono);
@@ -116,15 +165,48 @@
   letter-spacing: 0.06em;
   color: var(--amber);
 }
-.latest-list .ll-title { color: var(--fg-bright); text-decoration: none; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.latest-list .ll-title { color: var(--fg-bright); text-decoration: none; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.16s ease; }
 .latest-list .ll-title:hover { color: var(--jade); }
 .latest-list .ll-meta { flex: none; font-family: var(--mono); font-size: 10.5px; color: var(--fg-faint); white-space: nowrap; }
-.latest-list .ll-empty { color: var(--fg-dim); font-size: 12px; padding: 6px 2px; }
+.latest-list .ll-empty, .latest-list .portal-loading { color: var(--fg-dim); font-size: 12px; padding: 6px 2px; }
+.latest-list .ll-empty a { color: var(--jade); }
 
-/* 空状态 / 加载态 */
-.portal-loading { color: var(--fg-dim); font-size: 12px; padding: 10px 2px; }
+/* ---------- 骨架屏（数据到达前占位, 避免跳动） ---------- */
+.skel {
+  display: inline-block;
+  position: relative;
+  overflow: hidden;
+  min-width: 38px;
+  height: 1em;
+  border-radius: 3px;
+  background: rgba(120, 214, 174, 0.08);
+  color: transparent !important;
+  vertical-align: middle;
+}
+.skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(120, 214, 174, 0.17), transparent);
+  animation: skelSweep 1.15s linear infinite;
+}
+@keyframes skelSweep { 100% { transform: translateX(100%); } }
+.skel-row {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px dotted var(--line-dim);
+}
+.skel-row:last-child { border-bottom: none; }
+.skel-row .s1 { width: 70px; height: 0.85em; }
+.skel-row .s2 { flex: 1; height: 0.95em; }
+.skel-row .s3 { width: 86px; height: 0.85em; }
+.skel-row::before, .skel-row::after { display: none; }
 
-/* 底部操作条（Wikidot #page-options-bottom 的对应物） */
+/* ---------- 底部操作条 ---------- */
 .portal-actions {
   display: flex;
   flex-wrap: wrap;
@@ -146,11 +228,17 @@
   font-size: 12px;
   letter-spacing: 0.04em;
   text-decoration: none;
-  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+  will-change: transform;
+  transition:
+    border-color 0.18s ease,
+    color 0.18s ease,
+    background 0.18s ease,
+    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.pa-btn:hover { border-color: var(--jade); color: var(--jade); background: var(--surface-2); }
+.pa-btn:hover { border-color: var(--jade); color: var(--jade); background: var(--surface-2); transform: translateY(-1px); }
+.pa-btn:active { transform: translateY(0) scale(0.985); }
 
-/* 页脚 */
+/* ---------- 页脚 ---------- */
 .portal-footer {
   margin: 22px 0 8px;
   padding-top: 14px;
@@ -160,21 +248,43 @@
   line-height: 2;
   color: var(--fg-faint);
 }
-.portal-footer a { color: var(--fg-dim); }
+.portal-footer a { color: var(--fg-dim); transition: color 0.16s ease; }
 .portal-footer a:hover { color: var(--jade); }
 .portal-footer .pf-row { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 
-/* 侧栏分组里的计数徽标 */
-.nav-link .nl-count {
-  float: right;
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--fg-faint);
+/* ---------- 侧栏与顶栏的小动效 ---------- */
+#sidebar .nav-link { transition: color 0.16s ease, background 0.16s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#sidebar .nav-link:hover { transform: translateX(2px); }
+.nav-link .nl-count { float: right; font-family: var(--mono); font-size: 10px; color: var(--fg-faint); font-variant-numeric: tabular-nums; }
+
+/* 下拉菜单悬停桥: 鼠标从菜单项移到子菜单时不会断开 */
+.tn-item.has-sub .tn-sub::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: -10px;
+  height: 10px;
 }
+
+/* 焦点可见（键盘操作） */
+:focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; border-radius: 3px; }
 
 @media (max-width: 760px) {
   .cat-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .cat-card { padding: 12px 13px; }
   .cat-card .cc-name { font-size: 16px; }
   .latest-list .ll-meta { display: none; }
+  .cat-card:hover { transform: none; }
+}
+
+/* 减弱动效偏好 */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  #content { animation: none; }
+  .ru { opacity: 1 !important; transform: none !important; }
+  .cat-card:hover, .pa-btn:hover, .latest-list li:hover { transform: none; }
 }
