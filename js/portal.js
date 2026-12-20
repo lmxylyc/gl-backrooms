@@ -163,7 +163,7 @@
     } catch (e) { /* 忽略 */ }
   }
   function bindPrefetch() {
-    $$(".cat-card, .banner-card, .pa-btn, .latest-list a, #sidebar .nav-link").forEach(function (a) {
+    $$(".term-row, .pa-btn, .latest-list a, #sidebar .nav-link").forEach(function (a) {
       var url = a.getAttribute("href");
       if (!url) return;
       a.addEventListener("mouseenter", function () { prefetch(url); }, { passive: true });
