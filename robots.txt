@@ -1,0 +1,12 @@
+# GL 层群宇宙 · 爬虫规则（Bing / Google / 百度通用）
+User-agent: *
+Allow: /
+# 创作端口与接口不对搜索引擎开放
+Disallow: /editor/
+Disallow: /api/
+Disallow: /data/
+Disallow: /content/users.json
+Disallow: /content/site-config.json
+
+# 站点地图（含静态页 + 分类页 + /lvl:xxx 维基式页面 + w/ 独立页）
+Sitemap: https://gl-backroom.cn/sitemap.xml

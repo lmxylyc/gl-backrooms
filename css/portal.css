@@ -1,0 +1,180 @@
+/* ==========================================================
+   主页（总入口）· 版式参考 Wikidot Backrooms 首页模板
+   只加结构样式, 配色/字体沿用 style.css 的终端主题变量
+   ========================================================== */
+
+/* 页面标题块（Wikidot #page-title） */
+.page-title-block {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 2px 0 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.page-title-block .pt-title {
+  font-family: var(--serif);
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--fg-bright);
+  margin: 0;
+  line-height: 1.25;
+}
+.page-title-block .pt-title::before {
+  content: "$ ";
+  font-family: var(--mono);
+  font-size: 0.72em;
+  color: var(--jade);
+  opacity: 0.85;
+  margin-right: 4px;
+}
+.page-title-block .pt-sub {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--fg-faint);
+}
+
+/* 小节标题 */
+.sec-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  color: var(--fg-dim);
+  margin: 0 0 14px;
+}
+.sec-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line-soft);
+}
+.sec-head .sh-note { color: var(--fg-faint); font-size: 11px; }
+
+/* 分类分流卡（层级 / 组织 / 人物 / 科技 / 事件 / 术语 / 其他） */
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+  gap: 12px;
+}
+.cat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 15px 17px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-decoration: none;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+.cat-card:hover {
+  border-color: var(--jade);
+  background: var(--surface-2);
+  transform: translateY(-2px);
+}
+.cat-card .cc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+}
+.cat-card .cc-key { color: var(--amber); border: 1px solid rgba(230, 182, 120, 0.32); border-radius: 2px; padding: 0 6px; }
+.cat-card .cc-count { color: var(--fg-faint); }
+.cat-card .cc-name {
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--fg-bright);
+  letter-spacing: 0.04em;
+}
+.cat-card .cc-desc { font-size: 11.5px; line-height: 1.75; color: var(--fg-dim); }
+.cat-card .cc-go { font-family: var(--mono); font-size: 11px; color: var(--jade); margin-top: 2px; }
+
+/* 最近归档列表 */
+.latest-list { list-style: none; margin: 0; padding: 0; }
+.latest-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px dotted var(--line-dim);
+  font-size: 12.5px;
+}
+.latest-list li:last-child { border-bottom: none; }
+.latest-list .ll-id {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--amber);
+}
+.latest-list .ll-title { color: var(--fg-bright); text-decoration: none; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.latest-list .ll-title:hover { color: var(--jade); }
+.latest-list .ll-meta { flex: none; font-family: var(--mono); font-size: 10.5px; color: var(--fg-faint); white-space: nowrap; }
+.latest-list .ll-empty { color: var(--fg-dim); font-size: 12px; padding: 6px 2px; }
+
+/* 空状态 / 加载态 */
+.portal-loading { color: var(--fg-dim); font-size: 12px; padding: 10px 2px; }
+
+/* 底部操作条（Wikidot #page-options-bottom 的对应物） */
+.portal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 26px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.pa-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 15px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg-bright);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+.pa-btn:hover { border-color: var(--jade); color: var(--jade); background: var(--surface-2); }
+
+/* 页脚 */
+.portal-footer {
+  margin: 22px 0 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 2;
+  color: var(--fg-faint);
+}
+.portal-footer a { color: var(--fg-dim); }
+.portal-footer a:hover { color: var(--jade); }
+.portal-footer .pf-row { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+
+/* 侧栏分组里的计数徽标 */
+.nav-link .nl-count {
+  float: right;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--fg-faint);
+}
+
+@media (max-width: 760px) {
+  .cat-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .cat-card { padding: 12px 13px; }
+  .cat-card .cc-name { font-size: 16px; }
+  .latest-list .ll-meta { display: none; }
+}
