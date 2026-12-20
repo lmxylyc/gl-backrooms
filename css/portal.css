@@ -87,12 +87,26 @@ body.page-leave #content {
 }
 .sec-head .sh-note { color: var(--fg-faint); font-size: 11px; }
 
+/* ---------- 桌面宽屏: 铺满屏幕（style.css 的 #content 上限 920px 只占半屏） ---------- */
+@media (min-width: 1081px) {
+  #content {
+    max-width: 1480px;            /* 含内边距: 内容净宽约 1368px */
+    margin-left: var(--rail);
+    margin-right: 0;
+  }
+}
+@media (min-width: 1900px) {
+  /* 超宽屏(>1900)时把正文块在侧栏右侧居中, 两侧留白均匀 */
+  #content { margin-left: calc(var(--rail) + max(0px, (100% - var(--rail) - 1480px) / 2)); }
+}
+
 /* ---------- 分类分流卡 ---------- */
 .cat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+  grid-template-columns: repeat(2, 1fr);
   gap: 12px;
 }
+/* 列数断点放在文件末尾（见「响应式」一节）, 保证覆盖基础规则 */
 .cat-card {
   display: flex;
   flex-direction: column;
@@ -268,8 +282,18 @@ body.page-leave #content {
 /* 焦点可见（键盘操作） */
 :focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; border-radius: 3px; }
 
+/* ---------- 响应式（列数断点, 必须在基础规则之后） ---------- */
+@media (min-width: 760px) { .cat-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1180px) { .cat-grid { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 1700px) {
+  .cat-grid { grid-template-columns: repeat(7, 1fr); gap: 10px; }
+  .cat-card { padding: 13px 14px; }
+  .cat-card .cc-name { font-size: 17px; }
+  .cat-card .cc-desc { font-size: 11px; line-height: 1.7; }
+}
+
 @media (max-width: 760px) {
-  .cat-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .cat-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .cat-card { padding: 12px 13px; }
   .cat-card .cc-name { font-size: 16px; }
   .latest-list .ll-meta { display: none; }
