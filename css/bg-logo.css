@@ -1,0 +1,72 @@
+/* ==========================================================
+   背景站标小玩具（可拖 · 可甩 · 手机可摇）
+   画布垫在内容之下（z-index:-1），不挡文字、不挡点击
+   ========================================================== */
+
+#bg-logo-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;              /* 正文之下、底色之上: 从内容背后飘过 */
+  pointer-events: none;     /* 画布本身绝不接收鼠标/触摸, 交互靠 window 命中测试 */
+  display: block;
+}
+
+/* 拖动中: 只锁选中, 不锁点击 */
+body.bg-dragging { -webkit-user-select: none; user-select: none; }
+
+/* 开关 + 提示（浮在底部命令行上方） */
+#bg-chip {
+  position: fixed;
+  left: 12px;
+  bottom: calc(var(--cmdbar-h, 46px) + 12px + env(safe-area-inset-bottom, 0px));
+  z-index: 1500;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border: 1px solid var(--line-soft);
+  background: rgba(5, 8, 10, 0.86);
+  color: var(--fg-dim);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+#bg-chip:hover { color: var(--jade); border-color: var(--line); }
+#bg-chip .bg-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--jade);
+  box-shadow: 0 0 6px rgba(98, 216, 166, 0.8);
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+#bg-chip.off { color: var(--fg-faint); }
+#bg-chip.off .bg-dot { background: var(--fg-faint); box-shadow: none; }
+
+#bg-hint {
+  position: fixed;
+  right: 14px;
+  bottom: calc(var(--cmdbar-h, 46px) + 12px + env(safe-area-inset-bottom, 0px));
+  z-index: 1500;
+  padding: 5px 11px;
+  border: 1px solid var(--line-soft);
+  background: rgba(5, 8, 10, 0.86);
+  color: var(--fg-dim);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#bg-hint.show { opacity: 1; transform: none; }
+
+@media (max-width: 700px) {
+  #bg-chip, #bg-hint { font-size: 11.5px; padding: 5px 9px; }
+  #bg-hint { display: none; }   /* 手机上不占地方, 提示改由 chip 的 title 说明 */
+}
