@@ -1,0 +1,273 @@
+/* ==========================================================
+   GL 层群宇宙 · 写作沙盒组件样式
+   被 sandbox.html（完整沙盒）与 index.html（首页写作导引）共用。
+   页面骨架（顶栏 / main 内边距 / 页脚）留在各自页面的 <style> 里。
+   ========================================================== */
+
+/* ---------------- 导引步骤（首页用） ---------------- */
+.sb-steps {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.sb-step {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  padding: 10px 12px;
+  font-size: 11.5px;
+  line-height: 1.9;
+  color: var(--fg-dim);
+}
+.sb-step b {
+  display: block;
+  color: var(--jade);
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  margin-bottom: 3px;
+}
+
+/* ---------------- 工具条 ---------------- */
+.sb-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.sb-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--fg-dim);
+  background: none;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+.sb-btn:hover { color: var(--jade); border-color: var(--jade); }
+.sb-btn.primary { color: var(--jade); border-color: var(--line); }
+.sb-stat {
+  font-size: 11.5px;
+  color: var(--fg-faint);
+  margin-left: auto;
+  letter-spacing: 0.04em;
+}
+
+/* ---------------- 双栏：左写右看 ---------------- */
+.sb-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+.sb-pane {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+  min-height: 420px;
+}
+.sb-pane-head {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--fg-faint);
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--bg-2);
+}
+#sb-src {
+  flex: 1;
+  width: 100%;
+  min-height: 380px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  background: none;
+  color: var(--fg-bright);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.9;
+  padding: 14px;
+  tab-size: 2;
+}
+#sb-src::placeholder { color: var(--fg-faint); }
+#sb-out {
+  flex: 1;
+  padding: 14px 16px 24px;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  font-size: 14px;
+  line-height: 1.95;
+  max-height: 78vh;
+  overflow-y: auto;
+}
+.sb-empty { color: var(--fg-faint); font-size: 12.5px; }
+
+/* 首页嵌的迷你版：矮一点，别把首页顶太长 */
+.sb-grid.compact .sb-pane { min-height: 250px; }
+.sb-grid.compact #sb-src { min-height: 210px; }
+.sb-grid.compact #sb-out { max-height: 330px; }
+
+/* ---------------- 预览区里的 Markdown 排版（与站内页面一致） ---------------- */
+.sb-out h2, .sb-out h3, .sb-out h4 {
+  font-family: var(--serif);
+  font-weight: 600;
+  color: var(--fg-bright);
+  margin: 1.2em 0 0.5em;
+  line-height: 1.4;
+}
+.sb-out h2 { font-size: 19px; border-bottom: 1px solid var(--line-soft); padding-bottom: 8px; }
+.sb-out h3 { font-size: 16.5px; }
+.sb-out h4 { font-size: 15px; }
+.sb-out h2:first-child, .sb-out h3:first-child { margin-top: 0; }
+.sb-out p { margin: 0.6em 0; }
+.sb-out strong { color: var(--fg-bright); }
+.sb-out em { color: var(--amber); font-style: normal; }
+.sb-out code {
+  background: var(--bg-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 2px;
+  padding: 1px 5px;
+  font-size: 12.5px;
+  color: var(--amber);
+}
+.sb-out pre.md-code {
+  background: #03060a;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 14px;
+  overflow-x: auto;
+  margin: 0.8em 0;
+}
+.sb-out pre.md-code code { border: none; background: none; padding: 0; color: var(--fg); }
+.sb-out blockquote {
+  border-left: 1px solid var(--jade);
+  padding: 2px 14px;
+  margin: 0.8em 0;
+  color: var(--fg-dim);
+}
+.sb-out ul, .sb-out ol { margin: 0.6em 0 0.6em 1.4em; }
+.sb-out li { margin: 0.25em 0; }
+.sb-out hr { border: none; border-top: 1px solid var(--line-soft); margin: 1.4em 0; }
+.sb-out a { color: var(--jade); text-decoration: underline; text-underline-offset: 3px; }
+.sb-out img { max-width: 100%; border-radius: var(--radius); }
+.sb-out .md-table-wrap { overflow-x: auto; margin: 0.8em 0; }
+.sb-out .md-table { border-collapse: collapse; font-size: 12.5px; min-width: 100%; }
+.sb-out .md-table th, .sb-out .md-table td {
+  border: 1px solid var(--line-soft);
+  padding: 8px 11px;
+  text-align: left;
+  vertical-align: top;
+}
+.sb-out .md-table th { color: var(--fg-bright); background: var(--bg-2); white-space: nowrap; }
+.sb-out .w-wikilink { color: var(--jade); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------------- 写法速查（完整沙盒页用） ---------------- */
+.sb-cheat { margin-top: 34px; }
+.sb-cheat h2 {
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--fg-bright);
+  margin: 0 0 6px;
+}
+.sb-cheat h2::before {
+  content: "// ";
+  font-family: var(--mono);
+  color: var(--jade);
+  opacity: 0.7;
+  font-size: 0.8em;
+}
+.sb-cheat-note { font-size: 12px; color: var(--fg-dim); margin-bottom: 12px; line-height: 1.9; }
+.sb-cheat-note code {
+  border: 1px solid var(--line-soft);
+  border-radius: 2px;
+  padding: 0 4px;
+  color: var(--amber);
+  font-size: 11.5px;
+}
+.sb-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.sb-table th, .sb-table td {
+  border: 1px solid var(--line-soft);
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.sb-table th {
+  color: var(--fg-bright);
+  background: var(--bg-2);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.sb-table tbody tr { transition: background 0.16s ease; }
+.sb-table tbody tr:hover { background: rgba(120, 214, 174, 0.04); }
+.sb-table .sb-code { color: var(--amber); white-space: pre-wrap; word-break: break-all; }
+.sb-table .sb-demo { color: var(--fg); }
+.sb-table .sb-demo a { color: var(--jade); text-decoration: underline; }
+.sb-table .sb-ins {
+  border: 1px solid var(--line-soft);
+  border-radius: 2px;
+  background: none;
+  color: var(--fg-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 4px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+.sb-table .sb-ins:hover { color: var(--jade); border-color: var(--jade); }
+.sb-scroll { overflow-x: auto; border: 1px solid var(--line-soft); border-radius: var(--radius); }
+.sb-scroll .sb-table { border: none; }
+.sb-scroll .sb-table th:first-child, .sb-scroll .sb-table td:first-child { border-left: none; }
+.sb-scroll .sb-table th:last-child, .sb-scroll .sb-table td:last-child { border-right: none; }
+
+/* ---------------- 收尾引导框 ---------------- */
+.sb-outro {
+  margin-top: 26px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-soft);
+  border-left: 2px solid var(--jade);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 12.5px;
+  line-height: 2;
+  color: var(--fg-dim);
+}
+.sb-outro b { color: var(--fg-bright); font-weight: 600; }
+.sb-outro a { color: var(--jade); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------------- 通用可达性 ---------------- */
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 1px solid var(--jade);
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  .sb-steps { grid-template-columns: 1fr; }
+  .sb-grid { grid-template-columns: 1fr; }
+  .sb-pane { min-height: 0; }
+  #sb-src { min-height: 260px; }
+  #sb-out { max-height: none; }
+  .sb-grid.compact #sb-src { min-height: 190px; }
+  .sb-grid.compact #sb-out { max-height: 280px; }
+  .sb-stat { margin-left: 0; flex: 1 0 100%; }
+  .sb-table { font-size: 12px; }
+  .sb-table th, .sb-table td { padding: 8px 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-btn, .sb-table tbody tr, .sb-table .sb-ins { transition: none !important; }
+}

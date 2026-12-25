@@ -155,7 +155,7 @@
       '<div><a href="../archive.html">← 返回档案库</a> · <a href="index.html">R.O.R 终端</a></div>\n' +
       "</footer>\n" +
       '<script src="../js/config.js?v=20261213a"></script>\n' +
-      '<script src="../js/md.js?v=20261213a"></script>\n' +
+      '<script src="../js/md.js?v=20261221b"></script>\n' +
       '<script src="../js/pagemaker.js?v=20261213a"></script>\n' +
       '<script src="../js/catalog.js?v=20261213a"></script>\n' +
       '<script src="../js/siblings.js?v=20261213a"></script>\n' +

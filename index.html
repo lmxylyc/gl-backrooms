@@ -40,6 +40,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="css/style.css?v=20261219a">
 <link rel="stylesheet" href="css/bg-logo.css?v=20261221a">
+<link rel="stylesheet" href="css/sandbox.css?v=20261221c">
 </head>
 <body>
 
@@ -92,6 +93,8 @@
         <a href="/tech:index">分类 · 科技</a>
         <a href="/evt:index">分类 · 事件</a>
         <a href="/trm:index">分类 · 术语</a>
+        <a href="#writing">写作导引</a>
+        <a href="sandbox.html">写作沙盒</a>
         <a href="editor/index.html">创作端口</a>
         <a href="editor/index.html">投稿须知</a>
       </div>
@@ -128,7 +131,8 @@
     <div class="side-head mono">图书馆</div>
     <a href="archive.html" class="nav-link">[11] 档案库 · 投稿</a>
     <a href="editor/index.html" class="nav-link" style="color:var(--amber)">[12] 创作端口</a>
-    <a href="#latest" class="nav-link">[13] 最近更新</a>
+    <a href="sandbox.html" class="nav-link">[13] 写作沙盒</a>
+    <a href="#latest" class="nav-link">[14] 最近更新</a>
     <a href="hall.html" class="nav-link nav-hall mono" title="进入大厅 · 公共聊天室">
       <span class="nh-dot"></span><span class="nh-ic">◈</span><span class="nh-t">大厅</span><span class="nh-tag">PUBLIC</span>
     </a>
@@ -194,12 +198,84 @@
       <div class="bc-desc">站长 · 管理员 · 成员名录与站内私信</div>
     </a>
 
+    <a class="banner-card" href="sandbox.html">
+      <div class="bc-title mono">▸ 写作沙盒</div>
+      <div class="bc-desc">边写边看 · 超链接写法实时预览，草稿只存本机</div>
+    </a>
+
   </section>
 
   <div class="announceContainer" role="note">
     <div class="an-body mono">◈ 档案等级 RESTRICTED —— 以下文档包含 GL 层群核心理论及未分级科技情报；非授权人员访问将被记录。</div>
     <div class="an-link mono"><a href="archive.html">去档案库 →</a></div>
   </div>
+
+  <!-- 写作导引（嵌在首页：试写 → 看效果 → 投稿） -->
+  <section id="writing" class="section">
+    <div class="sec-head reveal"><span class="sec-no">[写作]</span>写作导引 · 三步入库</div>
+    <div class="cmd-line mono">$ ./写作沙盒 --live --home</div>
+
+    <div class="panel reveal">
+      <ol class="sb-steps mono">
+        <li class="sb-step"><b>① 试写</b>下面左边随便写，Markdown 和 12 种链接写法都认。</li>
+        <li class="sb-step"><b>② 看效果</b>右边实时渲染，和正式页面是同一套规则。</li>
+        <li class="sb-step"><b>③ 去投稿</b>满意了点【复制 Markdown】，去创作端口新建页面粘过去。</li>
+      </ol>
+
+      <div class="sb-tools mono">
+        <button type="button" class="sb-btn primary" id="sb-tpl">[ 填一段示例 ]</button>
+        <button type="button" class="sb-btn" id="sb-copy">[ 复制 Markdown ]</button>
+        <button type="button" class="sb-btn" id="sb-clear">[ 清空 ]</button>
+        <span class="sb-stat" id="sb-stat"></span>
+      </div>
+
+      <div class="sb-grid compact">
+        <section class="sb-pane" aria-label="Markdown 源文本">
+          <div class="sb-pane-head">$ vim 试写.md</div>
+          <textarea id="sb-src" data-tpl="mini" spellcheck="false" autocapitalize="off" autocomplete="off"
+            aria-label="Markdown 源文本"
+            placeholder="在这里写……&#10;&#10;试试：## 标题&#10;或者 [一个链接](https://example.com)&#10;或者 [[GL-LVL-001|第一层级]]"></textarea>
+        </section>
+        <section class="sb-pane" aria-label="实时预览">
+          <div class="sb-pane-head">实时预览 · 与正式页面同一套渲染规则</div>
+          <div id="sb-out" class="sb-out"></div>
+        </section>
+      </div>
+
+      <div class="prompt-line mono">guest@ror:~$ <a href="sandbox.html" class="cmd-link">完整写作沙盒（逐条写法都能点着试）</a> · <a href="editor/index.html" class="cmd-link" style="color:var(--amber)">./创作端口 --author</a><span class="cursor-blink">█</span></div>
+    </div>
+
+    <div class="panel reveal">
+      <div class="subhead mono">§ 正文支持 Markdown —— 超链接有这些写法</div>
+<pre class="doc mono">站内互链（双括号、三重括号都认，两种随便混用）
+[[GL-LVL-001]]                          指向该页面，显示文字 = 页面名
+[[GL-LVL-001|第一层级]]                 指向该页面，竖线后面是显示文字
+[[lvl:gl-lvl-001]]                      用「分类:编号」直达分类页
+[[#hero]]                               页内跳转，指向本页某个标题
+[[[GL-LVL-001]]]                        Wikidot 三重括号写法，与双括号等效
+[显示文字](https://example.com)         行内链接，外链自动新窗口打开
+[显示文字](https://example.com "提示")  带悬停提示（引号里写标题）
+[显示文字][标签]                        引用式链接，配合下一行定义
+[标签]: https://example.com             定义行，正文里不显示，放哪都行
+https://example.com                     裸网址自动变成链接
+[[https://example.com|去外站]]          外链也能用 [[ ]] 写
+![图片说明](preview.png)                插图，路径用站内相对地址
+
+指向还没建过的页面时，正式站点会显示成「新建」样式，点进去就是创建表单。</pre>
+
+      <div class="subhead mono">§ 其他常用语法</div>
+<pre class="doc mono">## 二级标题           正文里从 ## 开始写最稳
+**粗体**  *斜体*      斜体在站内渲染成琥珀色高亮
+行内代码：`专有名词`  等宽 + 琥珀色
+- 条目 / 1. 条目      无序列表 / 有序列表
+> 引用一段话          引用块，放教义、摘录、对白
+``` 代码块 ```        保留空格，方框图表能摆
+| 列 | 列 |           表格，第二行必须是 --- 分隔行
+---                   分隔线，单独一行</pre>
+    </div>
+
+    <div class="prompt-line mono">guest@ror:~$ 草稿只存在你本机浏览器（还会同步到<a href="sandbox.html" class="cmd-link">完整沙盒</a>），不会进档案库<span class="cursor-blink">█</span></div>
+  </section>
 
   <!-- 一、R.O.R -->
   <section id="ror" class="section">
@@ -731,6 +807,8 @@ IR 技术   : 「超图灵-图灵」接口——从超图灵层面的业力
 <script src="js/config.js?v=20261212k"></script>
 <script src="js/pagemaker.js?v=20261213a"></script>
 <script src="js/catalog.js?v=20261213a"></script>
+<script src="js/md.js?v=20261221b"></script>
+<script src="js/sandbox.js?v=20261221c"></script>
 <script src="js/main.js?v=20261213b"></script>
   <script src="js/lux.js?v=20261213a"></script>
   <script src="js/chat.js?v=20261213b"></script>

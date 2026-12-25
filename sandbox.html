@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#05080a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="GL 层群宇宙 写作沙盒 · 边写边看：Markdown 与全部超链接写法实时预览，不写入档案库">
+<title>写作沙盒 · 边写边看 · GL 层群宇宙</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css?v=20261221a">
+<link rel="stylesheet" href="css/sandbox.css?v=20261221c">
+<style>
+/* 页面骨架（组件样式在 css/sandbox.css, 首页共用同一份） */
+
+.sb-top {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: calc(54px + env(safe-area-inset-top, 0px));
+  padding: calc(env(safe-area-inset-top, 0px)) clamp(14px, 4vw, 28px) 0;
+  z-index: 2400;
+  background: rgba(5, 8, 10, 0.92);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line-soft);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+}
+.sb-top a { white-space: nowrap; }
+.sb-top .sb-nav { display: flex; gap: 2px; margin-left: auto; }
+.sb-top .sb-nav a {
+  padding: 6px 10px;
+  color: var(--fg-dim);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+.sb-top .sb-nav a:hover { color: var(--fg-bright); background: rgba(120, 214, 174, 0.05); }
+.sb-top .sb-nav a.active { color: var(--jade); }
+.sb-ver { color: var(--fg-faint); font-size: 11px; letter-spacing: 0.12em; margin-left: 10px; }
+
+main {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: calc(54px + 30px + env(safe-area-inset-top, 0px)) clamp(16px, 4vw, 32px) 60px;
+}
+
+.sb-head {
+  font-family: var(--serif);
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 600;
+  color: var(--fg-bright);
+  margin-bottom: 6px;
+  letter-spacing: 0.02em;
+}
+.sb-head::before {
+  content: "$ ";
+  font-family: var(--mono);
+  font-size: 0.55em;
+  color: var(--jade);
+  vertical-align: middle;
+  margin-right: 8px;
+  opacity: 0.8;
+}
+.sb-sub {
+  font-size: 12.5px;
+  line-height: 1.95;
+  color: var(--fg-dim);
+  margin-bottom: 16px;
+}
+.sb-sub b { color: var(--fg-bright); font-weight: 600; }
+.sb-sub code {
+  border: 1px solid var(--line-soft);
+  border-radius: 2px;
+  padding: 0 4px;
+  color: var(--amber);
+  font-size: 11.5px;
+}
+
+footer {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--fg-faint);
+  padding: 34px 0 44px;
+  line-height: 2.2;
+  border-top: 1px solid var(--line-soft);
+  margin-top: 26px;
+}
+footer a { color: var(--fg-dim); }
+footer a:hover { color: var(--jade); }
+
+@media (max-width: 860px) {
+  .sb-top .sb-nav, .sb-ver { display: none; }
+  main { padding: calc(54px + 20px + env(safe-area-inset-top, 0px)) 14px 40px; }
+  .sb-head { font-size: 21px; }
+}
+</style>
+</head>
+<body>
+
+<header class="sb-top mono">
+  <a href="index.html">[←] R.O.R 终端</a>
+  <nav class="sb-nav" aria-label="主菜单">
+    <a href="index.html#hero">概览</a>
+    <a href="archive.html">图书馆</a>
+    <a href="sandbox.html" class="active">写作沙盒</a>
+    <a href="editor/index.html">创作端口</a>
+  </nav>
+  <span class="sb-ver">SANDBOX</span>
+</header>
+
+<main>
+  <div class="sb-head">写作沙盒</div>
+  <p class="sb-sub">
+    左边随便写，右边<b>实时出效果</b>。这里只是草稿台 ——
+    写的东西只存在你本机浏览器里，<b>不会提交到档案库</b>，也不会进仓库。
+    定稿了再去 <a href="editor/index.html" style="color:var(--jade)">创作端口</a> 正式投稿。
+  </p>
+
+  <div class="sb-tools mono">
+    <button type="button" class="sb-btn primary" id="sb-tpl">[ 载入示例模板 ]</button>
+    <button type="button" class="sb-btn" id="sb-copy">[ 复制 Markdown ]</button>
+    <button type="button" class="sb-btn" id="sb-clear">[ 清空 ]</button>
+    <span class="sb-stat" id="sb-stat"></span>
+  </div>
+
+  <div class="sb-grid">
+    <section class="sb-pane" aria-label="Markdown 源文本">
+      <div class="sb-pane-head">$ vim sandbox.md</div>
+      <textarea id="sb-src" spellcheck="false" autocapitalize="off" autocomplete="off"
+        aria-label="Markdown 源文本"
+        placeholder="在这里写……&#10;&#10;试试：## 标题&#10;或者 [一个链接](https://example.com)&#10;或者 [[GL-LVL-001|第一层级]]"></textarea>
+    </section>
+    <section class="sb-pane" aria-label="实时预览">
+      <div class="sb-pane-head">预览 · 与正式页面同一套渲染规则</div>
+      <div id="sb-out" class="sb-out"></div>
+    </section>
+  </div>
+
+  <!-- ============ 超链接写法速查 ============ -->
+  <section class="sb-cheat">
+    <h2>超链接写法速查</h2>
+    <p class="sb-cheat-note">
+      下面每一行都是<b>真的渲染出来的</b>，不是贴图。点【插入】会把它写进左边的源文本里，
+      你可以直接改成自己的内容。<b>站内页面链接</b>请用 <code>[[ ]]</code>
+      —— 指向还没建过的页面时，正式站点会显示成「新建」样式，点进去就能建。
+    </p>
+
+    <div class="sb-scroll">
+      <table class="sb-table">
+        <thead>
+          <tr><th>写法</th><th>渲染效果</th><th>说明</th><th></th></tr>
+        </thead>
+        <tbody id="sb-cheat-link">
+          <tr>
+            <td class="sb-code">[显示文字](https://example.com)</td>
+            <td class="sb-demo" data-md="[显示文字](https://example.com)"></td>
+            <td>行内链接。http/https 自动新窗口打开。</td>
+            <td><button type="button" class="sb-ins" data-ins="[显示文字](https://example.com)">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">[显示文字](https://example.com "悬停提示")</td>
+            <td class="sb-demo" data-md='[显示文字](https://example.com "悬停提示")'></td>
+            <td>带标题，鼠标悬停时显示。</td>
+            <td><button type="button" class="sb-ins" data-ins='[显示文字](https://example.com "悬停提示")'>插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">https://example.com</td>
+            <td class="sb-demo" data-md="来看 https://example.com 这个"></td>
+            <td>裸网址自动变成链接，后面接中文也没问题。</td>
+            <td><button type="button" class="sb-ins" data-ins="https://example.com">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">[显示文字][标签]<br>[标签]: https://example.com<br>[标签]: https://example.com "标题"</td>
+            <td class="sb-demo" data-md="[显示文字][标签]&#10;&#10;[标签]: https://example.com &quot;标题&quot;"></td>
+            <td>引用式链接：同一个网址要写很多遍时用，定义行放哪都行、正文里不会显示。</td>
+            <td><button type="button" class="sb-ins" data-ins="[显示文字][标签]&#10;&#10;[标签]: https://example.com">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">[[GL-LVL-001]]</td>
+            <td class="sb-demo" data-md="[[GL-LVL-001]]"></td>
+            <td>站内页面链接（双括号），显示文字就是页面名。</td>
+            <td><button type="button" class="sb-ins" data-ins="[[GL-LVL-001]]">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">[[GL-LVL-001|第一层级]]</td>
+            <td class="sb-demo" data-md="[[GL-LVL-001|第一层级]]"></td>
+            <td>站内页面链接 + 自定义显示文字（竖线后面）。</td>
+            <td><button type="button" class="sb-ins" data-ins="[[GL-LVL-001|第一层级]]">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">[[[GL-LVL-001]]]</td>
+            <td class="sb-demo" data-md="[[[GL-LVL-001]]]"></td>
+            <td>Wikidot 三重括号写法，与双括号完全等效，两种混着写也没事。</td>
+            <td><button type="button" class="sb-ins" data-ins="[[[GL-LVL-001]]]">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">[[lvl:gl-lvl-001]]</td>
+            <td class="sb-demo" data-md="[[lvl:gl-lvl-001]]"></td>
+            <td>用「分类:编号」直达某个分类页，如 lvl: / org: / psn: / tech: / evt: / trm:</td>
+            <td><button type="button" class="sb-ins" data-ins="[[lvl:gl-lvl-001]]">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">[[#hero]]</td>
+            <td class="sb-demo" data-md="[[#hero]]"></td>
+            <td>页内跳转，指向本页某个标题 / 锚点。</td>
+            <td><button type="button" class="sb-ins" data-ins="[[#hero]]">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">[[https://example.com|去外站]]</td>
+            <td class="sb-demo" data-md="[[https://example.com|去外站]]"></td>
+            <td>外链也能用 [[ ]] 写，显示文字一样放竖线后面。</td>
+            <td><button type="button" class="sb-ins" data-ins="[[https://example.com|去外站]]">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">![图片说明](preview.png)</td>
+            <td class="sb-demo" data-md="![图片说明](preview.png &quot;可选的标题&quot;)"></td>
+            <td>插图。路径用站内相对地址（示例用的是站里的 preview.png）。</td>
+            <td><button type="button" class="sb-ins" data-ins="![图片说明](preview.png)">插入</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 其他常用写法 ============ -->
+  <section class="sb-cheat">
+    <h2>其他常用写法</h2>
+    <p class="sb-cheat-note">搭一篇档案够用的部分，也都是实时渲染的。</p>
+    <div class="sb-scroll">
+      <table class="sb-table">
+        <thead>
+          <tr><th>写法</th><th>渲染效果</th><th>说明</th><th></th></tr>
+        </thead>
+        <tbody id="sb-cheat-other">
+          <tr>
+            <td class="sb-code">## 二级标题</td>
+            <td class="sb-demo" data-md="## 二级标题"></td>
+            <td>一级标题（#）会渲染成页面的二级标题，正文里从 ## 开始写最稳。</td>
+            <td><button type="button" class="sb-ins" data-ins="## 二级标题">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">**粗体** *斜体* `行内代码`</td>
+            <td class="sb-demo" data-md="**粗体** *斜体* `行内代码`"></td>
+            <td>斜体在站内会渲染成琥珀色高亮。</td>
+            <td><button type="button" class="sb-ins" data-ins="**粗体** *斜体* `行内代码`">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">- 条目一&#10;- 条目二</td>
+            <td class="sb-demo" data-md="- 条目一&#10;- 条目二"></td>
+            <td>无序列表；行首写 <code>1.</code> 就是有序列表。</td>
+            <td><button type="button" class="sb-ins" data-ins="&#10;- 条目一&#10;- 条目二">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">&gt; 引用一段话</td>
+            <td class="sb-demo" data-md="&gt; 引用一段话"></td>
+            <td>引用块，适合放教义、摘录、对白。</td>
+            <td><button type="button" class="sb-ins" data-ins="&#10;&gt; 引用一段话">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">```<br>代码 / 图表<br>```</td>
+            <td class="sb-demo" data-md="```&#10;+--------+&#10;| 图表   |&#10;+--------+&#10;```"></td>
+            <td>代码块：等宽字体、原样保留空格，方框图表也能摆。</td>
+            <td><button type="button" class="sb-ins" data-ins="&#10;```&#10;+--------+&#10;| 图表   |&#10;+--------+&#10;```&#10;">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">| 列 | 列 |<br>| --- | --- |<br>| 值 | 值 |</td>
+            <td class="sb-demo" data-md="| 列 | 列 |&#10;| --- | --- |&#10;| 值 | 值 |"></td>
+            <td>表格：第二行必须是 <code>---</code> 分隔行；漏了分隔行的话整行就当普通文字处理。</td>
+            <td><button type="button" class="sb-ins" data-ins="&#10;| 列 | 列 |&#10;| --- | --- |&#10;| 值 | 值 |&#10;">插入</button></td>
+          </tr>
+          <tr>
+            <td class="sb-code">---</td>
+            <td class="sb-demo" data-md="---"></td>
+            <td>分隔线，单独一行。</td>
+            <td><button type="button" class="sb-ins" data-ins="&#10;---&#10;">插入</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="sb-outro">
+    <b>下一步：</b>写爽了就带着草稿去
+    <a href="editor/index.html">创作端口</a> 建页面（点【复制 Markdown】把左边整段搬过去）。
+    想先看看现有条目的正式排版，去 <a href="archive.html">图书馆</a>；
+    站内互链没写错的话，正式页面里点进去就能跳。
+  </div>
+
+  <footer class="mono">
+    <div>— EOF —</div>
+    <div><a href="index.html">[←] 返回 R.O.R 终端</a> · <a href="archive.html">图书馆</a> · <a href="editor/index.html">[+] 创作端口</a></div>
+    <div class="dim">沙盒内容只存本机浏览器 · 不会进入档案库</div>
+  </footer>
+</main>
+
+<script src="js/md.js?v=20261221b"></script>
+<script src="js/sandbox.js?v=20261221a"></script>
+<script src="js/lux.js?v=20261213a"></script>
+</body>
+</html>
